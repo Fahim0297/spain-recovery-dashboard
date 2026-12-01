@@ -1,0 +1,252 @@
+# Indicator registry: the single source of truth for what the dashboard tracks.
+# Adding or changing an indicator happens here, not in code.
+#
+# role:
+#   index          - feeds the Recovery Index (hard data)
+#   sentiment      - survey data, shown as a separate leading signal
+#   risk           - watched for warning signs, not scored
+#   tourism_detail - context for the tourism story, not scored
+#   validation     - used to check the index (GDP)
+#
+# seasonal:
+#   published_adjusted  - the source already removes seasonal patterns
+#   same_month_baseline - compare each month with the same month of the baseline year
+#   weather_adjusted    - same month comparison, plus a correction for temperature
+#                         and working days (electricity)
+
+country:
+  code: ES
+  name: Spain
+
+groups:
+  activity: { name: Activity, weight: 0.25 }
+  labour: { name: Labour market, weight: 0.25 }
+  consumer: { name: Consumer, weight: 0.25 }
+  tourism_business: { name: Tourism & business, weight: 0.25 }
+
+index:
+  baseline_months: 12          # pre-shock average = "normal"
+  calm_window_months: 36       # window used to measure normal year-to-year swings
+  floor_multiplier: 2.0        # a fall smaller than 2x the normal swing is treated as noise
+  score_cap: 110               # one booming indicator cannot hide a lagging one
+  carry_forward_months: 3      # how long a published value stands in for missing months
+
+shocks:
+  covid_2020:
+    label: 2020 Covid-19
+    shock: "2020-03"
+    baseline: ["2019-03", "2020-02"]
+    default: true
+  energy_2022:
+    label: 2022 energy shock
+    shock: "2022-03"
+    baseline: ["2021-03", "2022-02"]
+  euro_2012:
+    label: 2012 euro crisis
+    shock: "2011-07"
+    baseline: ["2010-07", "2011-06"]
+  gfc_2008:
+    label: 2008 financial crisis
+    shock: "2008-09"
+    baseline: ["2007-01", "2007-12"]   # calendar 2007, before the slowdown began
+
+weather:
+  heating_base_c: 15.5
+  cooling_base_c: 22.0
+  # Approximate metro populations (millions), used only as weights
+  cities:
+    - { name: Madrid, lat: 40.42, lon: -3.70, weight: 6.8 }
+    - { name: Barcelona, lat: 41.39, lon: 2.17, weight: 5.6 }
+    - { name: Valencia, lat: 39.47, lon: -0.38, weight: 2.5 }
+    - { name: Sevilla, lat: 37.39, lon: -5.98, weight: 1.5 }
+    - { name: Bilbao, lat: 43.26, lon: -2.93, weight: 1.0 }
+    - { name: Malaga, lat: 36.72, lon: -4.42, weight: 1.0 }
+    - { name: Zaragoza, lat: 41.65, lon: -0.89, weight: 0.8 }
+
+indicators:
+  # ---------------- Recovery Index: hard data ----------------
+  - id: industrial_production
+    name: Industrial production
+    role: index
+    group: activity
+    source: { type: eurostat, dataset: sts_inpr_m, filters: { geo: ES, indic_bt: PRD, nace_r2: B-D, s_adj: SCA, unit: I21 } }
+    frequency: monthly
+    unit: index (2021 = 100)
+    higher_is_better: true
+    seasonal: published_adjusted
+    typical_lag_days: 50
+    why: Core measure of output in factories, mining and energy.
+    source_url: https://ec.europa.eu/eurostat/databrowser/view/sts_inpr_m/default/table
+
+  - id: exports_volume
+    name: Exports volume
+    role: index
+    group: activity
+    source: { type: eurostat, dataset: ei_eteu27_2020_m, filters: { geo: ES, indic: ET-T, partner: WORLD, stk_flow: EXP, unit: IVOL-SA } }
+    frequency: monthly
+    unit: volume index
+    higher_is_better: true
+    seasonal: published_adjusted
+    typical_lag_days: 75
+    why: Catches trade shocks such as tariffs; volume, so price changes do not flatter it.
+    source_url: https://ec.europa.eu/eurostat/databrowser/view/ei_eteu27_2020_m/default/table
+
+  - id: electricity_demand
+    name: Electricity demand
+    role: index
+    group: activity
+    source: { type: ree, endpoint: demanda/evolucion }
+    frequency: daily
+    unit: GWh
+    higher_is_better: true
+    seasonal: weather_adjusted
+    typical_lag_days: 5
+    why: The fastest hard signal of activity, adjusted for weather and working days.
+    source_url: https://www.ree.es/en/datos/demand
+
+  - id: unemployment_rate
+    name: Unemployment rate
+    role: index
+    group: labour
+    source: { type: eurostat, dataset: une_rt_m, filters: { geo: ES, sex: T, age: TOTAL, unit: PC_ACT, s_adj: SA } }
+    frequency: monthly
+    unit: "% of labour force"
+    higher_is_better: false
+    seasonal: published_adjusted
+    typical_lag_days: 55
+    why: The labour market outcome people feel most directly.
+    source_url: https://ec.europa.eu/eurostat/databrowser/view/une_rt_m/default/table
+
+  - id: retail_volume
+    name: Retail sales volume
+    role: index
+    group: consumer
+    source: { type: eurostat, dataset: sts_trtu_m, filters: { geo: ES, indic_bt: VOL_SLS, nace_r2: G47, s_adj: SCA, unit: I21 } }
+    frequency: monthly
+    unit: index (2021 = 100)
+    higher_is_better: true
+    seasonal: published_adjusted
+    typical_lag_days: 60
+    why: Household spending, measured in volume so inflation does not inflate it.
+    source_url: https://ec.europa.eu/eurostat/databrowser/view/sts_trtu_m/default/table
+
+  - id: hotel_nights
+    name: Hotel overnight stays
+    role: index
+    group: tourism_business
+    source: { type: ine, series: EOT25 }
+    frequency: monthly
+    unit: nights
+    higher_is_better: true
+    seasonal: same_month_baseline
+    typical_lag_days: 25
+    why: Tourism is a pillar of Spain's economy; covers domestic and foreign guests, history back to 2001.
+    source_url: https://www.ine.es/consul/serie.do?s=EOT25
+
+  - id: business_registrations
+    name: New business registrations
+    role: index
+    group: tourism_business
+    source: { type: eurostat, dataset: sts_rb_m, filters: { geo: ES, indic_bt: REG, nace_r2: B-S_X_O_S94, s_adj: SCA, unit: I21 } }
+    frequency: monthly
+    unit: index (2021 = 100)
+    higher_is_better: true
+    seasonal: published_adjusted
+    typical_lag_days: 55
+    why: Private sector confidence shown through action; history starts in 2015.
+    source_url: https://ec.europa.eu/eurostat/databrowser/view/sts_rb_m/default/table
+
+  # ---------------- Sentiment signal: surveys (leading, not in the index) ----------------
+  - id: employment_expectations
+    name: Employment expectations
+    role: sentiment
+    group: labour
+    source: { type: eurostat, dataset: ei_bsee_m_r2, filters: { geo: ES, indic: BS-EEI-I, unit: INX } }
+    frequency: monthly
+    unit: index (long-run average = 100)
+    higher_is_better: true
+    seasonal: published_adjusted
+    typical_lag_days: 0
+    why: Employers' hiring plans; published at the end of the month it describes.
+    source_url: https://ec.europa.eu/eurostat/databrowser/view/ei_bsee_m_r2/default/table
+
+  - id: consumer_confidence
+    name: Consumer confidence
+    role: sentiment
+    group: consumer
+    source: { type: eurostat, dataset: ei_bsco_m, filters: { geo: ES, indic: BS-CSMCI, s_adj: SA, unit: BAL } }
+    frequency: monthly
+    unit: balance (% positive minus % negative)
+    higher_is_better: true
+    seasonal: published_adjusted
+    typical_lag_days: 0
+    why: How households feel about the economy; published at the end of the month it describes.
+    source_url: https://ec.europa.eu/eurostat/databrowser/view/ei_bsco_m/default/table
+
+  # ---------------- Risk panel: watched, not scored ----------------
+  - id: inflation
+    name: Inflation (CPI, annual)
+    role: risk
+    source: { type: ine, series: IPC290750 }
+    frequency: monthly
+    unit: "% change on a year earlier"
+    higher_is_better: false
+    target: 2.0
+    seasonal: published_adjusted
+    typical_lag_days: 0
+    why: Price shocks (like 2022) hit confidence and real incomes even when output holds up.
+    source_url: https://www.ine.es/consul/serie.do?s=IPC290750
+
+  - id: bond_spread
+    name: Spain-Germany 10-year bond spread
+    role: risk
+    source:
+      type: ecb
+      dataset: IRS
+      series: { minuend: M.ES.L.L40.CI.0000.EUR.N.Z, subtrahend: M.DE.L.L40.CI.0000.EUR.N.Z }
+      scale: 100
+    frequency: monthly
+    unit: basis points
+    higher_is_better: false
+    seasonal: published_adjusted
+    typical_lag_days: 30
+    why: Early warning of financial stress; led GDP by about 3 quarters before 2013, muted since ECB backstops.
+    source_url: https://data.ecb.europa.eu/data/datasets/IRS
+
+  # ---------------- Tourism detail: context, not scored ----------------
+  - id: tourist_arrivals
+    name: International tourist arrivals
+    role: tourism_detail
+    source: { type: ine, series: FREG286 }
+    frequency: monthly
+    unit: tourists
+    higher_is_better: true
+    seasonal: same_month_baseline
+    typical_lag_days: 35
+    why: Foreign demand for Spanish tourism; moves almost exactly with hotel nights, so shown as context.
+    source_url: https://www.ine.es/consul/serie.do?s=FREG286
+
+  - id: tourist_spending
+    name: International tourist spending
+    role: tourism_detail
+    source: { type: ine, series: FREG375 }
+    frequency: monthly
+    unit: EUR million (not adjusted for inflation)
+    higher_is_better: true
+    seasonal: same_month_baseline
+    typical_lag_days: 35
+    why: Value of foreign tourism; nominal, so inflation flatters it.
+    source_url: https://www.ine.es/consul/serie.do?s=FREG375
+
+  # ---------------- Validation ----------------
+  - id: gdp
+    name: Real GDP
+    role: validation
+    source: { type: eurostat, dataset: namq_10_gdp, filters: { geo: ES, na_item: B1GQ, unit: CLV10_MEUR, s_adj: SCA } }
+    frequency: quarterly
+    unit: EUR million, 2010 prices
+    higher_is_better: true
+    seasonal: published_adjusted
+    typical_lag_days: 30
+    why: The official headline measure; too slow to monitor, used to check the index.
+    source_url: https://ec.europa.eu/eurostat/databrowser/view/namq_10_gdp/default/table
