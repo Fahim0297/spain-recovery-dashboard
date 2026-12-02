@@ -1,0 +1,70 @@
+{
+ "data": {
+  "type": "Evolución de la demanda",
+  "id": "dem1",
+  "attributes": {
+   "title": "Evolución de la demanda",
+   "last-update": "2026-11-11T13:33:41.000+01:00",
+   "description": null
+  },
+  "meta": {
+   "cache-control": {
+    "cache": "MISS"
+   }
+  }
+ },
+ "included": [
+  {
+   "type": "Demand",
+   "id": "10297",
+   "groupId": null,
+   "attributes": {
+    "title": "Demand",
+    "description": null,
+    "color": "#ffea00",
+    "icon": null,
+    "type": null,
+    "magnitude": null,
+    "composite": false,
+    "last-update": "2026-11-11T13:33:41.000+01:00",
+    "values": [
+     {
+      "value": 702735.8299999998,
+      "percentage": 1,
+      "datetime": "2026-03-27T00:00:00.000+01:00"
+     },
+     {
+      "value": 627429.56,
+      "percentage": 1,
+      "datetime": "2026-03-28T00:00:00.000+01:00"
+     },
+     {
+      "value": 566405.5900000001,
+      "percentage": 1,
+      "datetime": "2026-03-29T00:00:00.000+01:00"
+     },
+     {
+      "value": 691946.0899999999,
+      "percentage": 1,
+      "datetime": "2026-03-30T00:00:00.000+02:00"
+     },
+     {
+      "value": 687338.3200000002,
+      "percentage": 1,
+      "datetime": "2026-03-31T00:00:00.000+02:00"
+     },
+     {
+      "value": 677387.6599999998,
+      "percentage": 1,
+      "datetime": "2026-04-01T00:00:00.000+02:00"
+     },
+     {
+      "value": 609815.85,
+      "percentage": 1,
+      "datetime": "2026-04-02T00:00:00.000+02:00"
+     }
+    ]
+   }
+  }
+ ]
+}
