@@ -1,0 +1,114 @@
+{
+  "built_at": "2026-12-02T14:22:17+00:00",
+  "notes": "Live data fetched 2 Dec 2026 from Eurostat, INE, REE, ECB and Open-Meteo",
+  "series": {
+    "bond_spread": {
+      "frequency": "monthly",
+      "first": "2000-01",
+      "last": "2026-10",
+      "rows": 322
+    },
+    "business_registrations": {
+      "frequency": "monthly",
+      "first": "2015-01",
+      "last": "2026-09",
+      "rows": 141
+    },
+    "consumer_confidence": {
+      "frequency": "monthly",
+      "first": "2000-01",
+      "last": "2026-11",
+      "rows": 323
+    },
+    "electricity_demand_daily": {
+      "frequency": "daily",
+      "first": "2026-10-01",
+      "last": "2026-11-26",
+      "rows": 57
+    },
+    "electricity_demand_raw": {
+      "frequency": "monthly",
+      "first": "2011-01",
+      "last": "2026-10",
+      "rows": 190
+    },
+    "employment_expectations": {
+      "frequency": "monthly",
+      "first": "2000-01",
+      "last": "2026-11",
+      "rows": 323
+    },
+    "exports_volume": {
+      "frequency": "monthly",
+      "first": "2002-01",
+      "last": "2026-08",
+      "rows": 296
+    },
+    "gdp": {
+      "frequency": "quarterly",
+      "first": "2000Q1",
+      "last": "2026Q3",
+      "rows": 107
+    },
+    "hotel_nights": {
+      "frequency": "monthly",
+      "first": "1999-01",
+      "last": "2026-10",
+      "rows": 334
+    },
+    "industrial_production": {
+      "frequency": "monthly",
+      "first": "2000-01",
+      "last": "2026-09",
+      "rows": 321
+    },
+    "inflation": {
+      "frequency": "monthly",
+      "first": "1993-08",
+      "last": "2026-11",
+      "rows": 400
+    },
+    "retail_volume": {
+      "frequency": "monthly",
+      "first": "2000-01",
+      "last": "2026-10",
+      "rows": 322
+    },
+    "tourist_arrivals": {
+      "frequency": "monthly",
+      "first": "2015-10",
+      "last": "2026-10",
+      "rows": 133
+    },
+    "tourist_spending": {
+      "frequency": "monthly",
+      "first": "2015-10",
+      "last": "2026-10",
+      "rows": 133
+    },
+    "unemployment_rate": {
+      "frequency": "monthly",
+      "first": "2000-01",
+      "last": "2026-10",
+      "rows": 322
+    },
+    "weather_cdd": {
+      "frequency": "monthly",
+      "first": "2010-01",
+      "last": "2026-11",
+      "rows": 203
+    },
+    "weather_hdd": {
+      "frequency": "monthly",
+      "first": "2010-01",
+      "last": "2026-11",
+      "rows": 203
+    },
+    "weather_temperature_daily": {
+      "frequency": "daily",
+      "first": "2010-01-01",
+      "last": "2026-12-01",
+      "rows": 6179
+    }
+  }
+}

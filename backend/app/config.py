@@ -61,6 +61,7 @@ class Indicator(BaseModel):
     frequency: Frequency
     unit: str
     higher_is_better: bool
+    compare_as: Literal["percent", "points"] = "percent"
     seasonal: Seasonal
     typical_lag_days: int = Field(ge=0)
     target: float | None = None
@@ -85,6 +86,7 @@ class IndexSettings(BaseModel):
     floor_multiplier: float = Field(gt=0)
     score_cap: float = Field(ge=100)
     carry_forward_months: int = Field(ge=0)
+    validation_quarters: int = Field(default=16, ge=4)
 
 
 class ShockPreset(BaseModel):

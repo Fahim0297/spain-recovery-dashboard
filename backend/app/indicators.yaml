@@ -8,6 +8,9 @@
 #   tourism_detail - context for the tourism story, not scored
 #   validation     - used to check the index (GDP)
 #
+# compare_as: how change versus the baseline is shown: percent (default) or points
+#   (points suits rates and balances, e.g. unemployment 14% -> 10% is -4 points)
+#
 # seasonal:
 #   published_adjusted  - the source already removes seasonal patterns
 #   same_month_baseline - compare each month with the same month of the baseline year
@@ -30,6 +33,7 @@ index:
   floor_multiplier: 2.0        # a fall smaller than 2x the normal swing is treated as noise
   score_cap: 110               # one booming indicator cannot hide a lagging one
   carry_forward_months: 3      # how long a published value stands in for missing months
+  validation_quarters: 16      # GDP check: compare over the first 4 years after a shock
 
 shocks:
   covid_2020:
@@ -112,6 +116,7 @@ indicators:
     frequency: monthly
     unit: "% of labour force"
     higher_is_better: false
+    compare_as: points
     seasonal: published_adjusted
     typical_lag_days: 55
     why: The labour market outcome people feel most directly.
@@ -178,6 +183,7 @@ indicators:
     frequency: monthly
     unit: balance (% positive minus % negative)
     higher_is_better: true
+    compare_as: points
     seasonal: published_adjusted
     typical_lag_days: 0
     why: How households feel about the economy; published at the end of the month it describes.
@@ -191,6 +197,7 @@ indicators:
     frequency: monthly
     unit: "% change on a year earlier"
     higher_is_better: false
+    compare_as: points
     target: 2.0
     seasonal: published_adjusted
     typical_lag_days: 0
@@ -208,6 +215,7 @@ indicators:
     frequency: monthly
     unit: basis points
     higher_is_better: false
+    compare_as: points
     seasonal: published_adjusted
     typical_lag_days: 30
     why: Early warning of financial stress; led GDP by about 3 quarters before 2013, muted since ECB backstops.

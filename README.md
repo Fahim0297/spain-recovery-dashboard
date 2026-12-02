@@ -12,6 +12,8 @@ Requires Python 3.11+ (tested on 3.12) and Node 20+.
 
 ```bash
 make setup     # create the Python environment and install dependencies
+make refresh   # pull the latest data from every source (optional: a snapshot is bundled)
+make report    # print the Recovery Index in the terminal
 make backend   # API on http://localhost:8000, interactive docs at /docs
 make test      # run the tests
 ```
