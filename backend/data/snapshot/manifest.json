@@ -1,5 +1,5 @@
 {
-  "built_at": "2026-12-02T14:22:17+00:00",
+  "built_at": "2026-12-02T15:20:30+00:00",
   "notes": "Live data fetched 2 Dec 2026 from Eurostat, INE, REE, ECB and Open-Meteo",
   "series": {
     "bond_spread": {
@@ -22,9 +22,9 @@
     },
     "electricity_demand_daily": {
       "frequency": "daily",
-      "first": "2026-10-01",
+      "first": "2024-09-20",
       "last": "2026-11-26",
-      "rows": 57
+      "rows": 798
     },
     "electricity_demand_raw": {
       "frequency": "monthly",

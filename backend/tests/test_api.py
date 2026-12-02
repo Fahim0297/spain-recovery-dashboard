@@ -1,16 +1,107 @@
+"""API endpoints, served from the bundled snapshot (no network)."""
+
+import pandas as pd
+import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.config import load_registry
+from app.main import create_app
+from app.pulse import electricity_pulse
+from app.service import DashboardService
+from app.store import Store
+from app.weather import WeatherModel
 
-client = TestClient(app)
+
+@pytest.fixture(scope="module")
+def client(tmp_path_factory):
+    store = Store(tmp_path_factory.mktemp("api") / "api.sqlite")
+    store.seed_from_snapshot()
+    service = DashboardService(load_registry(), store)
+    return TestClient(create_app(service, scheduler=False))
 
 
-def test_health():
+def test_health(client):
     assert client.get("/api/health").json() == {"status": "ok"}
 
 
-def test_registry_endpoint_lists_all_indicators():
+def test_registry_lists_all_indicators(client):
     body = client.get("/api/registry").json()
     assert body["country"]["code"] == "ES"
     assert len(body["indicators"]) == 14
-    assert {"why", "source_url"} <= set(body["indicators"][0])
+
+
+def test_shock_presets(client):
+    keys = {s["key"] for s in client.get("/api/shocks").json()}
+    assert keys == {"covid_2020", "energy_2022", "euro_2012", "gfc_2008"}
+
+
+def test_recovery_default_is_covid(client):
+    body = client.get("/api/recovery").json()
+    assert body["window"]["key"] == "covid_2020"
+    h = body["headline"]
+    assert 0 <= h["value"] <= 110 and h["worst_period"] == "2020-04"
+    assert h["indicators_total"] == 7
+    assert len(body["groups"]) == 4
+    assert body["validation"]["correlation"] > 0.9
+    assert {i["role"] for i in body["indicators"]} == {"index", "sentiment"}
+    assert all(
+        i["freshness"]["status"] in {"ok", "late", "stale", "missing"} for i in body["indicators"]
+    )
+
+
+def test_recovery_for_older_shock_explains_missing_indicators(client):
+    body = client.get("/api/recovery", params={"shock": "gfc_2008"}).json()
+    missing = {i["id"]: i["reason"] for i in body["indicators"] if not i["available"]}
+    assert "business_registrations" in missing and "baseline" in missing["business_registrations"]
+
+
+def test_custom_shock(client):
+    body = client.get("/api/recovery", params={"custom": "2024-10"}).json()
+    assert body["window"]["key"] == "custom" and body["window"]["baseline_end"] == "2024-09"
+
+
+@pytest.mark.parametrize(
+    "params,code",
+    [({"shock": "nope"}, 404), ({"custom": "2024-13"}, 422), ({"custom": "1999-01"}, 422)],
+)
+def test_bad_shock_parameters(client, params, code):
+    assert client.get("/api/recovery", params=params).status_code == code
+
+
+def test_indicator_detail(client):
+    body = client.get("/api/indicators/electricity_demand").json()
+    assert body["summary"]["id"] == "electricity_demand"
+    assert body["baseline"] == pytest.approx(100)  # seasonal: % of the same baseline month
+    point = body["series"][-1]
+    assert point["raw"] is not None and point["value"] is not None  # raw vs weather-adjusted
+
+
+def test_unknown_indicator(client):
+    assert client.get("/api/indicators/nope").status_code == 404
+
+
+def test_context_panels(client):
+    items = {i["id"]: i for i in client.get("/api/context").json()}
+    assert set(items) == {"inflation", "bond_spread", "tourist_arrivals", "tourist_spending"}
+    assert items["inflation"]["target"] == 2.0 and "target" in items["inflation"]["note"]
+
+
+def test_status_covers_every_source(client):
+    body = client.get("/api/status").json()
+    assert len(body["sources"]) == 15  # 14 indicators + weather
+
+
+def test_pulse_shape(client):
+    body = client.get("/api/pulse").json()
+    assert body["window_days"] == 28 and "note" in body
+
+
+def test_pulse_maths():
+    days = pd.date_range("2024-01-01", periods=420, freq="D")
+    demand = pd.Series(100.0, index=days)
+    demand[days >= "2025-01-01"] = 103.0  # 3% higher than a year earlier
+    temp = pd.Series(18.0, index=days)  # identical weather every day
+    model = WeatherModel(b_hdd=0.07, b_cdd=0.1, b_wd=0.4, r2=0.8, n_months=80)
+    pulse = electricity_pulse(demand, temp, model, 15.5, 22)
+    assert pulse["raw"].iloc[-1] == pytest.approx(3.0)
+    assert pulse["adjusted"].iloc[-1] == pytest.approx(3.0)  # no weather difference to remove

@@ -30,6 +30,8 @@ MIN_INTERVAL = {ree.HOST: 3.0, openmeteo.HOST: 1.0}
 DAILY_LOOKBACK_MONTHS = 2  # daily sources: re-fetch the last two full months plus this one
 ELECTRICITY_HISTORY_START = date(2011, 1, 1)  # first year REE serves
 WEATHER_HISTORY_START = date(2010, 1, 1)  # one extra year for year-on-year comparisons
+DAILY_HISTORY_DAYS = 800  # two years: a full year of "last 4 weeks vs a year earlier"
+REFETCH_DAYS = 7  # re-read the last week of daily data in case of late revisions
 WEATHER_SERIES = ("weather_hdd", "weather_cdd")
 
 
@@ -100,6 +102,15 @@ def _window_start(today: date) -> date:
     return (pd.Period(today, "M") - DAILY_LOOKBACK_MONTHS).start_time.date()
 
 
+def _daily_start(existing: pd.Series, today: date, history_start: date) -> date:
+    """Where to start fetching a daily series: far enough back to fill any gap since the
+    last refresh (the app may have been off for weeks), and always the recent full months."""
+    if existing.empty or existing.index.min().date() > history_start:
+        return history_start
+    resume = existing.index.max().date() - timedelta(days=REFETCH_DAYS)
+    return min(resume, _window_start(today))
+
+
 def _refresh_electricity(client: HttpClient, store: Store, ind: Indicator, today: date) -> str:
     """Daily demand for recent months; monthly totals only for complete months.
 
@@ -111,7 +122,8 @@ def _refresh_electricity(client: HttpClient, store: Store, ind: Indicator, today
         history = ree.fetch_monthly(client, ind.source.endpoint, ELECTRICITY_HISTORY_START, today)
         current = pd.Period(today, "M")
         store.save(raw_id, history[history.index < current], "monthly")
-    daily = ree.fetch_daily(client, ind.source.endpoint, _window_start(today), today)
+    start = _daily_start(store.load(daily_id), today, today - timedelta(days=DAILY_HISTORY_DAYS))
+    daily = ree.fetch_daily(client, ind.source.endpoint, start, today)
     store.save(daily_id, daily, "daily", replace=False)
     months = complete_month_totals(store.load(daily_id))
     if months.empty:
@@ -127,7 +139,7 @@ def _refresh_weather(client: HttpClient, store: Store, registry: Registry, today
     """Population-weighted temperature -> monthly heating and cooling degree-days."""
     w = registry.weather
     end = today - timedelta(days=1)
-    start = WEATHER_HISTORY_START if store.load("weather_hdd").empty else _window_start(today)
+    start = _daily_start(store.load("weather_temperature_daily"), today, WEATHER_HISTORY_START)
     temps = openmeteo.fetch_weighted_temperature(client, w.cities, start, end)
     store.save("weather_temperature_daily", temps, "daily", replace=False)
     degree_days = monthly_degree_days(
