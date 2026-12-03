@@ -14,14 +14,19 @@ import logging
 import os
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from app import schemas
 from app.service import DashboardService, InvalidShock
 
 log = logging.getLogger(__name__)
+
+# The built React dashboard (make build). When present, it is served at http://localhost:8000/
+FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 ShockParam = Query(None, description="Preset shock key, e.g. covid_2020 (default) or gfc_2008")
 CustomParam = Query(None, description="Any month as the shock, e.g. 2025-04 (overrides shock)")
@@ -152,6 +157,8 @@ def create_app(service: DashboardService | None = None, scheduler: bool | None =
         message = "refresh started" if started else "a refresh is already running"
         return schemas.RefreshOut(started=started, message=message)
 
+    if FRONTEND_DIST.is_dir():  # one command serves the API and the dashboard
+        app.mount("/", StaticFiles(directory=FRONTEND_DIST, html=True), name="dashboard")
     return app
 
 

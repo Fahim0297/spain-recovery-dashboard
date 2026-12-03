@@ -72,6 +72,7 @@ def test_indicator_detail(client):
     body = client.get("/api/indicators/electricity_demand").json()
     assert body["summary"]["id"] == "electricity_demand"
     assert body["baseline"] == pytest.approx(100)  # seasonal: % of the same baseline month
+    assert 0 < body["normal_range"] < 20  # % band around the pre-shock level
     point = body["series"][-1]
     assert point["raw"] is not None and point["value"] is not None  # raw vs weather-adjusted
 

@@ -1,0 +1,100 @@
+// Run with: npm test (Node's built-in test runner, no extra dependencies).
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { axisScale, axisValue, formatChange, formatPeriod, formatValue, relativeTime, signed, yearTick } from "./format.js";
+import { freshnessSummary, headline, isBetter, lagging, lastChecked, shockName } from "./insight.js";
+
+test("periods read naturally", () => {
+  assert.equal(formatPeriod("2026-10"), "Oct 2026");
+  assert.equal(formatPeriod("2026Q3"), "Q3 2026");
+  assert.equal(formatPeriod("2026-11-26"), "26 Nov 2026");
+  assert.equal(formatPeriod(null), "n/a");
+  assert.equal(yearTick("2021-01"), "2021");
+  assert.equal(yearTick("2021-02"), "");
+});
+
+test("signed numbers use a real minus sign and never show -0.0", () => {
+  assert.equal(signed(5.46), "+5.5");
+  assert.equal(signed(-3.72), "−3.7");
+  assert.equal(signed(-0.01), "0.0");
+  assert.equal(formatChange(-3.72, "points"), "−3.7 pts");
+  assert.equal(formatChange(14.5, "percent"), "+14.5%");
+});
+
+test("values carry their units", () => {
+  assert.equal(formatValue(10.3, "% of labour force"), "10.3%");
+  assert.equal(formatValue(34770000, "nights"), "34.8 million");
+  assert.equal(formatValue(19871.4, "GWh"), "19,871 GWh");
+  assert.equal(formatValue(12345, "EUR million (not adjusted for inflation)"), "€12.3 billion");
+  assert.equal(formatValue(65.2, "basis points"), "65 bp");
+  assert.equal(formatValue(-1.1, "balance (% positive minus % negative)"), "−1.1");
+});
+
+test("relative times", () => {
+  const now = new Date("2026-12-02T12:00:00Z");
+  assert.equal(relativeTime("2026-12-02T11:59:30Z", now), "just now");
+  assert.equal(relativeTime("2026-12-02T09:00:00Z", now), "3 hours ago");
+  assert.equal(relativeTime("2026-11-29T12:00:00Z", now), "3 days ago");
+});
+
+const indicators = [
+  { id: "exports", name: "Exports volume", role: "index", available: true, latest_score: 86 },
+  { id: "elec", name: "Electricity demand", role: "index", available: true, latest_score: 80 },
+  { id: "retail", name: "Retail sales volume", role: "index", available: true, latest_score: 110 },
+  { id: "conf", name: "Consumer confidence", role: "sentiment", available: true, latest_score: 40 },
+];
+
+test("lagging indicators are index indicators under 90, weakest first", () => {
+  assert.deepEqual(lagging(indicators).map((i) => i.id), ["elec", "exports"]);
+});
+
+test("headline sentence is written from the data", () => {
+  const recovery = {
+    window: { key: "covid_2020", label: "2020 Covid-19", shock: "2020-03" },
+    headline: { value: 105.2 },
+    indicators,
+  };
+  const h = headline(recovery);
+  assert.equal(h.title, "Spain has won back all the ground it lost in the 2020 Covid-19 shock.");
+  assert.equal(h.detail, "Electricity demand and exports volume are still behind their pre-shock levels.");
+  assert.match(headline({ ...recovery, headline: { value: 61.4 } }).title, /won back 61% of the ground/);
+});
+
+test("custom shock names", () => {
+  assert.equal(shockName({ key: "custom", label: "x", shock: "2025-04" }), "the shock that began in Apr 2025");
+  assert.equal(shockName({ key: "gfc_2008", label: "2008 financial crisis" }), "the 2008 financial crisis");
+  assert.equal(shockName({ key: "energy_2022", label: "2022 energy shock" }), "the 2022 energy shock");
+});
+
+test("axes use round ticks inside a domain that fits the data", () => {
+  assert.deepEqual(axisScale([-0.9, 10.8]).ticks, [0, 5, 10]); // inflation
+  assert.deepEqual(axisScale([0, 12256087]).ticks, [0, 5e6, 10e6]); // tourists
+  assert.deepEqual(axisScale([43, 127.4]).ticks, [50, 75, 100, 125]); // bond spread
+  assert.equal(axisScale([0, 12256087]).domain[0], 0); // never padded below zero
+  assert.deepEqual(axisScale([-11, 11], { includeZero: true }).ticks, [-10, 0, 10]);
+});
+
+test("axis labels are short", () => {
+  assert.equal(axisValue(10e6, "tourists"), "10m");
+  assert.equal(axisValue(15000, "EUR million (not adjusted for inflation)"), "€15bn");
+  assert.equal(axisValue(-5, "%"), "−5%");
+  assert.equal(axisValue(0, "basis points"), "0");
+  assert.equal(formatChange(12.000000000000007, "points", "basis points"), "+12 bp");
+});
+
+test("better or worse depends on which direction is good", () => {
+  assert.equal(isBetter(-3.7, false), true); // unemployment fell
+  assert.equal(isBetter(-5.5, true), false); // exports fell
+  assert.equal(isBetter(0, true), null);
+});
+
+test("freshness summary", () => {
+  const ok = { freshness: { status: "ok" } };
+  assert.equal(freshnessSummary([ok, ok]).text, "All 2 data series are up to date.");
+  const s = freshnessSummary([ok, { freshness: { status: "stale" } }]);
+  assert.equal(s.tone, "warn");
+  assert.match(s.text, /1 of 2 data series are up to date; 1 showing saved data/);
+  const status = { last_refresh: null, sources: [{ freshness: { last_success: "2026-12-01T10:00:00Z" } }, { freshness: { last_success: "2026-12-02T09:00:00Z" } }] };
+  assert.equal(lastChecked(status), "2026-12-02T09:00:00Z");
+});

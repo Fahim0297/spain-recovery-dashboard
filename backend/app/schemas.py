@@ -121,6 +121,10 @@ class IndicatorDetail(BaseModel):
     summary: IndicatorSummary
     baseline: float | None
     normal_swing: float | None
+    normal_range: float | None = Field(
+        description="Half-width of the normal range (2x the normal swing), in the same units as "
+        "change_vs_baseline"
+    )
     series: list[IndicatorPoint]
 
 

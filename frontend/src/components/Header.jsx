@@ -1,0 +1,92 @@
+import { CheckCircle2, AlertTriangle, RefreshCw } from "lucide-react";
+import { useState } from "react";
+
+import { relativeTime } from "../format.js";
+import { freshnessSummary, lastChecked } from "../insight.js";
+
+export function Header({ status, onRefresh, refreshing, message }) {
+  const summary = freshnessSummary(status?.sources);
+  const Icon = summary.tone === "ok" ? CheckCircle2 : AlertTriangle;
+  const checked = lastChecked(status);
+  return (
+    <header className="masthead">
+      <div className="brand">
+        <h1>Spain Recovery Monitor</h1>
+        <p>How much of the ground Spain lost in an economic shock has been won back, from live public data.</p>
+      </div>
+      <div className="data-status" aria-live="polite">
+        <span className="sentence">
+          <Icon size={16} aria-hidden="true" color={summary.tone === "ok" ? "var(--status-ok)" : "var(--status-warn)"} />
+          <span>
+            {message || summary.text}
+            {checked && !message ? ` Last checked ${relativeTime(checked)}.` : ""}
+          </span>
+        </span>
+        <button className="button" type="button" onClick={onRefresh} disabled={refreshing}>
+          <RefreshCw size={14} aria-hidden="true" className={refreshing ? "spin" : ""} />
+          {refreshing ? "Checking sources" : "Check for new data"}
+        </button>
+      </div>
+    </header>
+  );
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const FIRST_YEAR = 2003; // the earliest month with enough history for a baseline
+
+/** Month and year menus: work the same in every browser (Safari has no month picker). */
+function MonthPicker({ value, onChange }) {
+  const now = new Date();
+  const thisYear = now.getFullYear();
+  const [draft, setDraft] = useState({ year: "", month: "" });
+  // A finished draft with no value means a preset was chosen since: show empty menus again.
+  const finished = draft.year && draft.month;
+  const [year, month] = value ? value.split("-") : finished ? ["", ""] : [draft.year, draft.month];
+  const years = Array.from({ length: thisYear - FIRST_YEAR + 1 }, (_, i) => String(thisYear - i));
+
+  const update = (next) => {
+    const merged = { year, month, ...next };
+    setDraft(merged);
+    if (merged.year && merged.month) {
+      const latest = merged.year === String(thisYear) ? now.getMonth() + 1 : 12;
+      const m = Math.min(Number(merged.month), latest);
+      onChange(`${merged.year}-${String(m).padStart(2, "0")}`);
+    }
+  };
+
+  return (
+    <span className={`custom-month${value ? " active" : ""}`}>
+      Any month
+      <select aria-label="Shock month" value={month || ""} onChange={(e) => update({ month: e.target.value })}>
+        <option value="" disabled>Month</option>
+        {MONTHS.map((name, i) => (
+          <option key={name} value={String(i + 1).padStart(2, "0")}>{name}</option>
+        ))}
+      </select>
+      <select aria-label="Shock year" value={year || ""} onChange={(e) => update({ year: e.target.value })}>
+        <option value="" disabled>Year</option>
+        {years.map((y) => <option key={y} value={y}>{y}</option>)}
+      </select>
+    </span>
+  );
+}
+
+export function ShockPicker({ shocks, selected, custom, onPreset, onCustom }) {
+  return (
+    <fieldset className="shock-picker">
+      <legend>Shock to measure from</legend>
+      {(shocks || []).map((s) => (
+        <button
+          key={s.key}
+          type="button"
+          className="pill"
+          aria-pressed={!custom && (selected ? selected === s.key : s.default)}
+          onClick={() => onPreset(s.key)}
+        >
+          {s.label}
+        </button>
+      ))}
+      <MonthPicker value={custom} onChange={onCustom} />
+    </fieldset>
+  );
+}

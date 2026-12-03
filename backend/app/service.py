@@ -291,8 +291,19 @@ class DashboardService:
             summary=self._summary(ind, result),
             baseline=_num(prepared.mu) if prepared else None,
             normal_swing=_num(prepared.sigma) if prepared else None,
+            normal_range=self._normal_range(ind, prepared),
             series=series,
         )
+
+    def _normal_range(self, ind: Indicator, prepared) -> float | None:
+        """The band the dashboard shades as "normal": 2x the normal swing, expressed in the
+        same units as the change against the baseline (points, or % of the baseline)."""
+        if prepared is None:
+            return None
+        width = self.registry.index.floor_multiplier * prepared.sigma
+        if ind.seasonal in SEASONAL_SAME_MONTH or ind.compare_as == "points":
+            return _num(width)
+        return _num(100 * width / prepared.mu) if prepared.mu else None
 
     # ------------------------------------------------------------ context panels
 

@@ -1,0 +1,45 @@
+import { useEffect, useState } from "react";
+
+/** Fetch JSON from the API. Keeps showing the previous data while new data loads. */
+export function useApi(url) {
+  const [state, setState] = useState({ data: null, error: null, loading: true });
+  useEffect(() => {
+    if (!url) return undefined;
+    let cancelled = false;
+    setState((s) => ({ ...s, loading: true }));
+    fetch(url)
+      .then(async (response) => {
+        const body = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(body.detail || `The data service answered ${response.status}`);
+        return body;
+      })
+      .then((data) => !cancelled && setState({ data, error: null, loading: false }))
+      .catch((error) => !cancelled && setState((s) => ({ ...s, error, loading: false })));
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+  return state;
+}
+
+const COLOR_TOKENS = [
+  "ink", "ink-2", "ink-3", "grid", "axis", "hairline", "surface", "page", "index", "index-soft",
+  "activity", "labour", "consumer", "tourism_business", "above", "below",
+];
+
+function readColors() {
+  const styles = getComputedStyle(document.documentElement);
+  return Object.fromEntries(COLOR_TOKENS.map((t) => [t, styles.getPropertyValue(`--${t}`).trim()]));
+}
+
+/** Chart colours from the CSS tokens, updated when the system switches light/dark mode. */
+export function useChartColors() {
+  const [colors, setColors] = useState(readColors);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setColors(readColors());
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return colors;
+}
