@@ -43,7 +43,7 @@ export function IndexChart({ recovery }) {
           Recovery Index since the shock
           <HelpLink to="method-title" label="How the Recovery Index works" />
         </h3>
-        <p className="lede">0 = lowest point so far, 100 = back to the pre-shock level, capped at 110.</p>
+        <p className="lede">100 = back to the pre-shock level, capped at 110.</p>
       </div>
       <ResponsiveContainer width="100%" height={300}>
         <ComposedChart data={data} margin={{ top: 16, right: 36, bottom: 4, left: -16 }}>
