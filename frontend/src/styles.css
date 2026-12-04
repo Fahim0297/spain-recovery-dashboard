@@ -1422,23 +1422,16 @@ footer.colophon {
 }
 
 
-/* GDP check across the preset shocks, under the GDP chart */
+/* GDP check: the chart grows to fill its panel, level with the assumptions beside it */
 
-.gdp-across {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--grid);
+.gdp-panel {
+  display: flex;
+  flex-direction: column;
 }
 
-.gdp-across h4 {
-  margin: 0 0 4px;
-  font-size: var(--step-0);
-  font-weight: 650;
-}
-
-.gdp-across .agreement {
-  text-align: right;
-  color: var(--ink-2);
+.gdp-chart {
+  flex: 1;
+  min-height: 220px;
 }
 
 /* cautions under the headline: early reads and overlapping shocks */

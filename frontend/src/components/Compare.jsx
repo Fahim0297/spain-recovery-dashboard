@@ -9,6 +9,8 @@ import {
   YAxis,
 } from "recharts";
 
+import { CircleAlert } from "lucide-react";
+
 import { formatPeriod } from "../format.js";
 import { useChartColors, useMediaQuery } from "../hooks.js";
 import { ChartTooltip, NO_ANIMATION, axisProps } from "./common.jsx";
@@ -99,10 +101,8 @@ export function CompareShocks({ compare, selectedKey }) {
   return (
     <section className="section" aria-labelledby="compare-title">
       <h2 id="compare-title">Compare shocks</h2>
-      <p className="lede">
-        The first five years of each recovery, measured the same way and lined up by time since the shock. 100 = back to
-        the pre-shock level.
-      </p>
+      <p className="lede">The first five years of each recovery by time since the shock.</p>
+      <p className="lede-note"><CircleAlert size={15} aria-hidden="true" />100 = back to the pre-shock level.</p>
       <div className="panel">
         <p className="small muted" style={{ marginBottom: 8 }}>The shock chosen at the top of the page is highlighted.</p>
         <div className="compare-chart">

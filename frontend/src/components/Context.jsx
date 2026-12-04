@@ -97,7 +97,8 @@ function ValidationChart({ validation }) {
         <span><span className="line-key" style={{ color: c.index }} />Recovery Index, quarterly average</span>
         <span><span className="line-key" style={{ color: c.ink }} />Real GDP, scored the same way</span>
       </div>
-      <ResponsiveContainer width="100%" height={220}>
+      <div className="gdp-chart">
+      <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: -16 }}>
           <CartesianGrid stroke={c.grid} vertical={false} />
           <XAxis dataKey="period" ticks={data.map((d) => d.period).filter((p) => p.endsWith("Q1"))} tickFormatter={(p) => p.slice(0, 4)} {...axisProps(c)} />
@@ -111,6 +112,7 @@ function ValidationChart({ validation }) {
           <Line dataKey="gdp" stroke={c.ink} strokeWidth={2} dot={{ r: 3, stroke: c.surface, strokeWidth: 1.5, fill: c.ink }} activeDot={{ r: 5, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
         </LineChart>
       </ResponsiveContainer>
+      </div>
     </>
   );
 }
@@ -122,7 +124,6 @@ const ASSUMPTIONS = [
   ["Late releases.", "A value stands in for up to three months while the next one is due. A month is published only when every category has data."],
   ["Weather.", "Electricity demand is adjusted for temperature and working days. Rooftop solar, which grid data does not include, is one reason demand keeps drifting down."],
   ["Limits.", "The index measures recovery from a sharp fall. Slow, double-dip downturns such as 2008 fit it poorly: there it barely tracks GDP."],
-  ["No real fall.", "If no indicator fell further than its normal swing, or the index never dropped below 90, the headline says the economy held steady instead of describing a recovery."],
 ];
 
 /** Weight test: the index under every weighting in the grid, and the alternatives side by side. */
@@ -195,36 +196,7 @@ function WeightTest({ sensitivity, groupNames }) {
   );
 }
 
-/** The GDP check for every preset shock, so one good match is not mistaken for the rule. */
-function GdpAcrossShocks({ compare, selectedKey }) {
-  const presets = (compare?.shocks || []).filter((s) => s.preset);
-  if (!presets.length) return null;
-  return (
-    <div className="gdp-across">
-      <h4>Across the preset shocks</h4>
-      <table className="weights-table">
-        <thead>
-          <tr>
-            <th scope="col">Shock</th>
-            <th scope="col">Match with GDP</th>
-            <th scope="col">Agreement</th>
-          </tr>
-        </thead>
-        <tbody>
-          {presets.map((s) => (
-            <tr key={s.key} className={s.key === selectedKey ? "selected" : ""}>
-              <th scope="row">{s.label}</th>
-              <td className="num">{formatCorrelation(s.gdp_correlation)}</td>
-              <td className="agreement">{s.gdp_agreement}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-export function Method({ validation, sensitivity, groupNames, status, compare, selectedKey }) {
+export function Method({ validation, sensitivity, groupNames, status }) {
   const v = validation;
   return (
     <section className="section" aria-labelledby="method-title">
@@ -253,7 +225,7 @@ export function Method({ validation, sensitivity, groupNames, status, compare, s
         scores are capped at 110, and indicators where lower is better (unemployment) are flipped.
       </p>
       <div className="grid-2 method-panels">
-        <section className="panel" aria-labelledby="gdp-title">
+        <section className="panel gdp-panel" aria-labelledby="gdp-title">
           <div className="panel-head">
             <h3 id="gdp-title">Checked against official GDP</h3>
             <p className="lede">
@@ -262,7 +234,6 @@ export function Method({ validation, sensitivity, groupNames, status, compare, s
             </p>
           </div>
           {v && v.gdp.length > 1 && <ValidationChart validation={v} />}
-          <GdpAcrossShocks compare={compare} selectedKey={selectedKey} />
         </section>
         <section className="panel" aria-labelledby="assumptions-title">
           <div className="panel-head">

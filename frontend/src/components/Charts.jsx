@@ -238,7 +238,6 @@ export function PulseChart({ pulse }) {
             <span className="num">{signed(pulse.raw_change)}%</span> on a year earlier, before weather adjustment (28 days to {formatPeriod(pulse.latest_date)})
           </p>
         ) : null}
-        <p className="lede">Daily grid data against the same days a year earlier. It does not change with the shock chosen.</p>
       </div>
       <ResponsiveContainer width="100%" height={240}>
         <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 4, left: -18 }}>
