@@ -35,10 +35,10 @@ index:
   carry_forward_months: 3      # how long a published value stands in for missing months
   validation_quarters: 16      # GDP check: compare over the first 4 years after a shock
 
-sensitivity:                   # weight test: recompute the index under other area weights
-  min_weight: 0.10             # every area counts at least 10%...
-  max_weight: 0.40             # ...and at most 40% (no area more than 4x another)
-  step: 0.05                   # in 5% steps: 231 weightings for four areas
+sensitivity:                   # weight test: recompute the index under other category weights
+  min_weight: 0.10             # every category counts at least 10%...
+  max_weight: 0.40             # ...and at most 40% (no category more than 4x another)
+  step: 0.05                   # in 5% steps: 231 weightings for four categories
 
 shocks:                        # listed newest first; Covid is the default (cleanest, deepest fall)
   energy_2022:

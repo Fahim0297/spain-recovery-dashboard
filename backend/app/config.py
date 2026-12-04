@@ -90,7 +90,7 @@ class IndexSettings(BaseModel):
 
 
 class SensitivitySettings(BaseModel):
-    """Range of area weights tried in the weight test."""
+    """Range of category weights tried in the weight test."""
 
     min_weight: float = Field(default=0.10, ge=0, lt=1)
     max_weight: float = Field(default=0.40, gt=0, le=1)

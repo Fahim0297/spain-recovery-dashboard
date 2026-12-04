@@ -263,7 +263,7 @@ class CompareOut(BaseModel):
 
 class WeightSchemeOut(BaseModel):
     label: str
-    kind: str = Field(description="equal, without (one area left out) or best_fit")
+    kind: str = Field(description="equal, without (one category left out) or best_fit")
     weights: dict[str, float]
     latest: float | None
     correlation: float | None = Field(description="Correlation with GDP, as in the GDP check")

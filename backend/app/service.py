@@ -179,7 +179,7 @@ class DashboardService:
         )
 
     def sensitivity(self, window: Window) -> schemas.SensitivityOut:
-        """The index recomputed under other area weights, for the chosen shock."""
+        """The index recomputed under other category weights, for the chosen shock."""
         s = self.registry.sensitivity
         result = weight_sensitivity(self._result(window), self.registry)
         empty = schemas.SensitivityOut(

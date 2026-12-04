@@ -150,7 +150,7 @@ def create_app(service: DashboardService | None = None, scheduler: bool | None =
     @app.get("/api/sensitivity", response_model=schemas.SensitivityOut, tags=["robustness"])
     def sensitivity(shock: str | None = ShockParam, custom: str | None = CustomParam):
         """Weight test: the index recomputed under every weighting in the configured grid,
-        the index with each area left out, and the weights that would track GDP best."""
+        the index with each category left out, and the weights that would track GDP best."""
         return service.sensitivity(window(shock, custom))
 
     @app.get("/api/context", response_model=list[schemas.ContextItem], tags=["context"])

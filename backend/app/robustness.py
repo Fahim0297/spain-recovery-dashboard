@@ -2,9 +2,9 @@
 
 Two questions a reviewer will ask:
 
-1. Do the area weights matter? The index weights four areas equally. The weight test
-   recomputes it under every weighting in a fixed grid (each area 10-40% by default, in 5%
-   steps) and reports the range, the index with each area left out, and the weights that
+1. Do the category weights matter? The index weights four categories equally. The weight test
+   recomputes it under every weighting in a fixed grid (each category 10-40% by default, in 5%
+   steps) and reports the range, the index with each category left out, and the weights that
    would track GDP best.
 2. How does this shock compare with others? Each shock's index is lined up by months since
    the shock, with readings after one, two and five years and when GDP got back to its
@@ -31,7 +31,7 @@ READINGS_MONTHS = (12, 24, 60)  # comparison readings: after one, two and five y
 
 
 def weight_grid(n: int, low: float, high: float, step: float) -> np.ndarray:
-    """Every weighting of n areas with each weight in [low, high], in `step` increments,
+    """Every weighting of n categories with each weight in [low, high], in `step` increments,
     summing to 1. Worked in whole steps so 0.1 + 0.2 rounding never drops a weighting.
     Returns an array of shape (weightings, n)."""
     units = round(1 / step)
@@ -61,7 +61,7 @@ class Sensitivity:
 def _gdp_comparison(
     groups: pd.DataFrame, validation: Validation | None, window: Window, quarters: int
 ) -> tuple[pd.DataFrame, pd.Series] | None:
-    """Quarterly averages of each area and the GDP scores over the same quarters, as used by
+    """Quarterly averages of each category and the GDP scores over the same quarters, as used by
     the GDP check. None when GDP never really fell or there are too few quarters."""
     if validation is None or not validation.gdp_fell:
         return None
@@ -86,7 +86,7 @@ def _correlations(areas_q: pd.DataFrame, gdp: pd.Series, weights: np.ndarray) ->
 
 
 def weight_sensitivity(result: RecoveryResult, registry: Registry) -> Sensitivity | None:
-    """Recompute the index under other area weights for the chosen shock."""
+    """Recompute the index under other category weights for the chosen shock."""
     index = result.index.index
     groups = result.index.groups.reindex(index.index)
     if index.empty or groups.empty:

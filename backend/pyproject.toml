@@ -1,7 +1,7 @@
 [project]
 name = "recovery-dashboard-backend"
 version = "0.1.0"
-description = "FastAPI backend for the Spain Economic Recovery Dashboard"
+description = "FastAPI backend for the Spain Economy Recovery Monitor"
 requires-python = ">=3.11"
 
 [tool.pytest.ini_options]

@@ -35,7 +35,7 @@ def test_weight_test_brackets_the_index_and_matches_the_gdp_check(service):
     assert equal.kind == "equal" and best.kind == "best_fit"
     assert equal.correlation == pytest.approx(result.validation.correlation)
     assert best.correlation >= equal.correlation - 1e-9  # tuning can only match or beat it
-    # Leaving an area out = the average of the other three
+    # Leaving a category out = the average of the other three
     groups = result.index.groups.reindex(result.index.index.index)
     first = groups.columns[0]
     assert without[0].index.iloc[-1] == pytest.approx(groups.drop(columns=first).iloc[-1].mean())

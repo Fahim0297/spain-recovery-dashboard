@@ -134,7 +134,7 @@ const ASSUMPTIONS = [
   ["No hindsight.", "A month's score uses only data up to that month. Only the latest few months can change, when a late release replaces a stand-in value."],
   ["Normal swings.", "Measured on calm years only: the two years after each known shock are skipped. Otherwise Covid would make the normal range for 2022 several times too wide and hide real falls."],
   ["Late releases.", "A value stands in for up to three months while the next one is due. A month is published only when every category has data."],
-  ["Weather.", "Electricity demand is adjusted for temperature and working days. Rooftop solar, which grid data does not include, is one reason demand keeps drifting down."],
+  ["Weather.", "Electricity demand is adjusted for temperature and working days. Rooftop solar, which grid data does not include, is one reason grid demand is still below 2019 while GDP has grown."],
   ["Limits.", "The index measures recovery from a sharp fall. Slow, double-dip downturns such as 2008 fit it poorly: there it barely tracks GDP."],
 ];
 
