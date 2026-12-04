@@ -19,7 +19,14 @@ from app import schemas
 from app.config import Indicator, Registry, load_registry
 from app.inputs import Inputs, load_inputs
 from app.pulse import WINDOW_DAYS, electricity_pulse
-from app.recovery import SEASONAL_SAME_MONTH, RecoveryResult, Window, compute, resolve_window
+from app.recovery import (
+    SEASONAL_SAME_MONTH,
+    RecoveryResult,
+    Window,
+    compute,
+    held_steady,
+    resolve_window,
+)
 from app.refresh import Outcome, refresh_all
 from app.robustness import shock_path, weight_sensitivity
 from app.store import DEFAULT_DB, Store
@@ -107,7 +114,7 @@ class DashboardService:
             label=window.label,
             shock=_fmt(window.shock),
             preset=window.key != "custom",
-            steady=p.indicators_fell == 0,
+            steady=held_steady(p.indicators_fell, float(p.path.min())) if len(p.path) else True,
             indicators_fell=p.indicators_fell,
             indicators_scored=p.indicators_scored,
             path=[schemas.MonthPoint(month=int(m), value=_num(v)) for m, v in p.path.items()],
@@ -276,6 +283,7 @@ class DashboardService:
                 indicators_total=len(scored),
                 indicators_scored=len(available),
                 indicators_fell=sum(r.fell for r in available),
+                steady=held_steady(sum(r.fell for r in available), float(index.min())),
             )
         groups = []
         for key, group in self.registry.groups.items():

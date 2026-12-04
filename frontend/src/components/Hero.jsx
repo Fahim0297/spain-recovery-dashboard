@@ -6,7 +6,7 @@ const SCALE_MAX = 110; // scores are capped at 110
 const pct = (value) => `${(Math.max(0, Math.min(value, SCALE_MAX)) / SCALE_MAX) * 100}%`;
 
 /**
- * Ground recovered: one row for the index and one per area, all on the same 0-110 scale.
+ * Ground recovered: one row for the index and one per category, all on the same 0-110 scale.
  * Separate rows mean markers never collide, however close the scores are.
  */
 function GroundRecovered({ recovery, steady }) {
@@ -60,7 +60,7 @@ function describe(recovery) {
     .filter((g) => g.latest !== null)
     .map((g) => `${g.name} ${Math.round(g.latest)}`)
     .join(", ");
-  return `Recovery Index ${Math.round(recovery.headline.value)} on a scale where 0 is the lowest point and 100 the pre-shock level. By area: ${groups}.`;
+  return `Recovery Index ${Math.round(recovery.headline.value)} on a scale where 0 is the lowest point and 100 the pre-shock level. By category: ${groups}.`;
 }
 
 const DIRECTION = { up: "rising", down: "falling", flat: "holding steady" };

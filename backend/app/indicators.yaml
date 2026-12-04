@@ -150,7 +150,7 @@ indicators:
     higher_is_better: true
     seasonal: same_month_baseline
     typical_lag_days: 25
-    why: Tourism is a pillar of Spain's economy; covers domestic and foreign guests, history back to 2001.
+    why: Tourism is a pillar of Spain's economy; covers domestic and foreign guests, history back to 1999.
     source_url: https://www.ine.es/consul/serie.do?s=EOT25
 
   - id: business_registrations
@@ -206,7 +206,7 @@ indicators:
     target: 2.0
     seasonal: published_adjusted
     typical_lag_days: 0
-    why: Price shocks (like 2022) hit confidence and real incomes even when output holds up.
+    why: Price shocks (like 2022) can hit households even when output holds up.
     source_url: https://www.ine.es/consul/serie.do?s=IPC290750
 
   - id: bond_spread
@@ -223,7 +223,7 @@ indicators:
     compare_as: points
     seasonal: published_adjusted
     typical_lag_days: 30
-    why: Early warning of financial stress; led GDP by about 3 quarters before 2013, muted since ECB backstops.
+    why: Financial stress signal; before 2013 a wider spread went with weaker growth for up to a year after, an early warning that has faded since.
     source_url: https://data.ecb.europa.eu/data/datasets/IRS
 
   # ---------------- Tourism detail: context, not scored ----------------
@@ -236,7 +236,7 @@ indicators:
     higher_is_better: true
     seasonal: same_month_baseline
     typical_lag_days: 35
-    why: Foreign demand for Spanish tourism; moves almost exactly with hotel nights, so shown as context.
+    why: Foreign demand for Spanish tourism; tracks hotel nights closely, so shown as context.
     source_url: https://www.ine.es/consul/serie.do?s=FREG286
 
   - id: tourist_spending

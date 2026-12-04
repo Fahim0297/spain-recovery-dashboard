@@ -52,25 +52,28 @@ test("lagging indicators are index indicators under 90, weakest first", () => {
 test("headline after a real fall", () => {
   const recovery = {
     window: { key: "covid_2020", label: "2020 Covid-19", shock: "2020-03" },
-    headline: { value: 105.2, worst_period: "2020-04", indicators_fell: 7 },
+    headline: { value: 105.2, worst_period: "2020-04", indicators_fell: 7, steady: false },
     indicators,
   };
   const h = headline(recovery);
   assert.equal(h.title, "Spain has won back all the ground it lost in the 2020 Covid-19 shock.");
-  assert.equal(h.detail, "Electricity demand and exports volume are still below their pre-shock levels.");
+  assert.equal(h.detail, "Electricity demand and exports volume are still behind their pre-shock levels.");
   assert.match(headline({ ...recovery, headline: { ...recovery.headline, value: 61.4 } }).title, /won back 61% of the ground/);
 });
 
 test("headline when nothing fell beyond normal swings", () => {
   const quiet = {
     window: { key: "custom", label: "Shock from Apr 2025", shock: "2025-04" },
-    headline: { value: 106.9, worst_period: "2025-08", indicators_fell: 0 },
+    headline: { value: 106.9, worst_value: 100.8, worst_period: "2025-08", indicators_fell: 0, steady: true },
     indicators,
   };
   const h = headline(quiet);
   assert.equal(h.title, "Spain's economy held steady after Apr 2025.");
-  assert.match(h.detail, /^No indicator fell further than its normal year-to-year swing/);
+  assert.match(h.detail, /^No indicator worsened by more than its normal year-to-year swing/);
   assert.equal(h.steady, true);
+  // One indicator edged past its range but the index never dipped: still held steady, said plainly
+  const edged = headline({ ...quiet, headline: { ...quiet.headline, indicators_fell: 1 }, indicators: [{ id: "x", name: "Exports volume", role: "index", fell_beyond_normal: true }] });
+  assert.equal(edged.detail, "Exports volume moved outside its normal range, but the index never dropped below 101, so overall little ground was lost.");
   // A preset with no real fall, where prices took the hit
   const energy = { ...quiet, window: { key: "energy_2022", label: "2022 energy shock", shock: "2022-03", baseline_start: "2021-03", baseline_end: "2022-02" } };
   const context = [{ id: "inflation", target: 2, series: [{ period: "2021-06", value: 2.5 }, { period: "2021-12", value: 6.5 }, { period: "2022-07", value: 10.8 }, { period: "2023-01", value: 5.9 }] }];
@@ -86,13 +89,13 @@ test("headline when nothing fell beyond normal swings", () => {
 test("headline names a low that came long after the chosen month", () => {
   const early = {
     window: { key: "custom", label: "Shock from Jan 2016", shock: "2016-01" },
-    headline: { value: 107, worst_period: "2020-04", indicators_fell: 5 },
+    headline: { value: 107, worst_period: "2020-04", indicators_fell: 5, steady: false },
     indicators,
   };
   const h = headline(early);
   assert.equal(h.title, "Spain has won back all the ground lost in its deepest fall since Jan 2016.");
   assert.match(h.detail, /^That low came in Apr 2020, about 4 years after the month chosen\./);
-  assert.match(h.detail, /still below their levels before Jan 2016\.$/);
+  assert.match(h.detail, /still behind their levels before Jan 2016\.$/);
   // A low soon after the chosen month is just a normal recovery
   const soon = { ...early, window: { ...early.window, shock: "2020-03" }, headline: { ...early.headline, worst_period: "2020-04" } };
   assert.equal(headline(soon).title, "Spain has won back all the ground it lost in the shock that began in Mar 2020.");
@@ -140,7 +143,7 @@ test("weight test summary", () => {
   const base = { weightings: 231, min_weight: 0.1, max_weight: 0.4, latest_period: "2026-10" };
   const scheme = (kind, correlation, weights = {}) => ({ kind, correlation, weights });
   const covid = weightSummary({ ...base, latest_low: 102.3, latest_high: 108.1, latest_equal: 105.2, schemes: [scheme("equal", 0.991), scheme("best_fit", 0.991)] });
-  assert.equal(covid[0], "Across all 231 weightings with each area between 10% and 40%, the index for Oct 2026 ranges from 102 to 108 (equal weights: 105).");
+  assert.equal(covid[0], "Across all 231 weightings with each category between 10% and 40%, the index for Oct 2026 ranges from 102 to 108 (equal weights: 105).");
   assert.equal(covid[1], "Every one of them puts Spain at or above its pre-shock level.");
   assert.match(covid[2], /barely improve the match \(0\.99 to 0\.99\)/);
   const euro = weightSummary({ ...base, latest_low: 108.9, latest_high: 109.7, latest_equal: 109.3, schemes: [scheme("equal", 0.921), scheme("best_fit", 0.963, { industry_trade: 0, labour: 0.9, consumer: 0.1 })] }, { labour: "Labour market" });

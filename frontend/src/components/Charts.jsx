@@ -50,10 +50,7 @@ export function IndexChart({ recovery }) {
           <CartesianGrid stroke={c.grid} vertical={false} />
           <XAxis dataKey="period" ticks={yearTicks(data.map((d) => d.period))} tickFormatter={(p) => p.slice(0, 4)} {...axisProps(c)} />
           <YAxis domain={[0, 110]} ticks={SCORE_TICKS} {...axisProps(c)} axisLine={false} />
-          <ReferenceLine y={100} stroke={c["ink-3"]} strokeWidth={1}
-            label={({ viewBox }) => viewBox.width > 480 && (
-              <text x={viewBox.x + 6} y={viewBox.y + 17} fill={c["ink-2"]} fontSize={12}>Pre-shock level</text>
-            )} />
+          <ReferenceLine y={100} stroke={c["ink-3"]} strokeWidth={1} />
           <Tooltip cursor={{ stroke: c.axis }} content={<ChartTooltip rows={[{ name: "Recovery Index", color: c.index, get: (d) => d.index, format: fmtScore }]} />} />
           <Area dataKey="index" stroke="none" fill={c["index-soft"]} {...NO_ANIMATION} />
           <Line dataKey="index" stroke={c.index} strokeWidth={2.5} dot={false} activeDot={{ r: 5, stroke: c.surface, strokeWidth: 2 }}
@@ -110,11 +107,17 @@ export function HardestHitPanel({ hit, window }) {
   const y = axisScale([...data.map((d) => d.change), range ?? 0, -(range ?? 0)], { includeZero: true });
   const unit = hit.compare_as === "points" ? "" : "%";
   const change = (v) => formatChange(v, hit.compare_as, hit.unit);
-  const times = hit.times_normal_range >= 10 ? Math.round(hit.times_normal_range) : hit.times_normal_range.toFixed(1);
+  const times = Math.round(hit.times_normal_range);
   let why;
-  if (!hit.left_normal_range) why = "No indicator left its normal range after this month; this one came closest.";
-  else if (hit.role === "risk") why = `The hard-data indicators stayed within their normal ranges; the shock showed here instead, at ${times} times its normal range.`;
-  else why = `Picked from the data: of all the indicators, this one moved furthest outside its normal range after the shock, ${times} times it at worst.`;
+  if (!hit.left_normal_range) {
+    why = "No indicator moved outside its usual ups and downs (the shaded band) after this month. This one came closest.";
+  } else if (hit.role === "risk") {
+    why = "None of the indicators in the index moved outside its usual ups and downs (the shaded band). This one did.";
+  } else if (times >= 2) {
+    why = `Of all the indicators, this one took the biggest hit compared with its usual ups and downs. At worst it was ${times} times as far from its pre-shock level as the shaded band reaches.`;
+  } else {
+    why = "Of all the indicators, this one took the biggest hit compared with its usual ups and downs: it moved past the edge of the shaded band.";
+  }
   return (
     <section className="panel" aria-labelledby="hit-title">
       <div className="panel-head">
@@ -148,7 +151,7 @@ export function HardestHitPanel({ hit, window }) {
   );
 }
 
-/** One chart per area of the economy, each against the index. */
+/** One chart per category of the economy, each against the index. */
 function AreaPanel({ group, index, periods }) {
   const c = useChartColors();
   const data = group.series.map((p) => ({ period: p.period, group: p.value, index: index[p.period] }));
@@ -180,9 +183,9 @@ export function GroupPanels({ recovery }) {
   const index = Object.fromEntries(recovery.index.map((p) => [p.period, p.value]));
   const periods = recovery.index.map((p) => p.period);
   return (
-    <section className="section" aria-labelledby="areas-title">
-      <h2 id="areas-title">By area of economy</h2>
-      <p className="lede">Each area counts for a quarter of the index. The grey line is the overall index, for comparison.</p>
+    <section className="section" aria-labelledby="categories-title">
+      <h2 id="categories-title">By category of economy</h2>
+      <p className="lede">Each category counts for a quarter of the index. The grey line is the overall index, for comparison.</p>
       <div className="multiples">
         {recovery.groups.map((g) => <AreaPanel key={g.id} group={g} index={index} periods={periods} />)}
       </div>

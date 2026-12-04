@@ -19,10 +19,10 @@ import { PulseChart } from "./Charts.jsx";
 import { ChartTooltip, Freshness, NO_ANIMATION, axisProps, yearTicks } from "./common.jsx";
 
 const NOTES = {
-  inflation: "Price shocks hurt confidence and real incomes even when output holds up, as in 2022.",
+  inflation: "A price shock can hit households without any fall in output: in 2022 GDP kept growing while consumer confidence fell sharply.",
   bond_spread:
-    "Before 2013 a widening spread warned of trouble about three quarters ahead. ECB support has muted it since, so it is watched, not scored.",
-  tourist_arrivals: "Moves almost exactly with hotel nights, so it is shown here rather than counted twice in the index.",
+    "Before 2013 a wider spread went with weaker GDP growth for up to a year after. That early warning has faded since, so it is watched, not scored.",
+  tourist_arrivals: "Its year-on-year changes track hotel nights closely, so it is shown here rather than counted twice in the index.",
   tourist_spending: "In current euros, so inflation flatters the comparison with earlier years.",
 };
 
@@ -116,12 +116,13 @@ function ValidationChart({ validation }) {
 }
 
 const ASSUMPTIONS = [
-  ["Equal weights.", "The four areas count equally, so no single series drives the result and the index stays easy to explain. The weight test below checks how much this matters."],
-  ["No hindsight.", "Each month is scored only with data up to that month, so a new release does not rewrite earlier scores (official revisions aside)."],
-  ["Late releases.", "A value stands in for up to three months while the next one is due. A month is published only when every area has data."],
-  ["Weather.", "Electricity demand is adjusted for temperature and working days. Rooftop solar, which grid data does not see, still pulls it down over time."],
+  ["Equal weights.", "The four categories count equally, so no single series drives the result and the index stays easy to explain. The weight test below checks how much this matters."],
+  ["No hindsight.", "A month's score uses only data up to that month. Only the latest few months can change, when a late release replaces a stand-in value."],
+  ["Normal swings.", "Measured on calm years only: the two years after each known shock are skipped. Otherwise Covid would make the normal range for 2022 several times too wide and hide real falls."],
+  ["Late releases.", "A value stands in for up to three months while the next one is due. A month is published only when every category has data."],
+  ["Weather.", "Electricity demand is adjusted for temperature and working days. Rooftop solar, which grid data does not include, is one reason demand keeps drifting down."],
   ["Limits.", "The index measures recovery from a sharp fall. Slow, double-dip downturns such as 2008 fit it poorly: there it barely tracks GDP."],
-  ["No real fall.", "If no indicator fell further than its normal swing after the chosen month, the headline says so instead of describing a recovery."],
+  ["No real fall.", "If no indicator fell further than its normal swing, or the index never dropped below 90, the headline says the economy held steady instead of describing a recovery."],
 ];
 
 /** Weight test: the index under every weighting in the grid, and the alternatives side by side. */
@@ -207,7 +208,7 @@ export function Method({ validation, sensitivity, groupNames, status }) {
         </li>
         <li>
           <h4>Measure the normal swing</h4>
-          <p>How much the indicator usually moves in a year, from the three years before the shock.</p>
+          <p>How much the indicator usually moves in a year, from the three most recent calm years before the shock.</p>
         </li>
         <li>
           <h4>Track the gap</h4>
@@ -215,7 +216,7 @@ export function Method({ validation, sensitivity, groupNames, status }) {
         </li>
         <li>
           <h4>Score and combine</h4>
-          <p>Indicators are averaged within their area; the four areas count equally. Surveys are kept apart as the Sentiment signal.</p>
+          <p>Indicators are averaged within their category; the four categories count equally. Surveys are kept apart as the Sentiment signal.</p>
         </li>
       </ol>
       <p className="formula">

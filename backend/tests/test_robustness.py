@@ -53,7 +53,7 @@ def test_shock_paths_line_up_on_the_shock_month(service):
     assert covid.path.index[0] == 0
     assert covid.path.iloc[covid.path.to_numpy().argmin()] < 5  # the low, near zero
     assert 60 < covid.readings[12] < 85
-    assert covid.gdp_fell_below and covid.gdp_quarters_back == 8
+    assert covid.gdp_fell_below and covid.gdp_quarters_back == 9  # baseline: 2019, not Q1 2020
     energy = shock_path(service._result(service.window("energy_2022")))
-    assert energy.indicators_fell == 0 and not energy.gdp_fell_below
+    assert energy.indicators_fell == 3 and not energy.gdp_fell_below  # GDP kept growing
     assert energy.readings[60] is None  # not five years of data yet

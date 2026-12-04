@@ -73,11 +73,20 @@ export function headline(recovery, context) {
   const custom = w?.key === "custom";
   const since = custom ? formatPeriod(w.shock) : null;
 
-  if (h.indicators_fell === 0) {
+  // Held steady (decided by the backend): nothing fell beyond its normal range, or the index
+  // as a whole never dropped below 90
+  if (h.steady) {
     const title = custom
       ? `Spain's economy held steady after ${since}.`
       : `Spain's hard data held up through ${shock}.`;
-    let detail = "No indicator fell further than its normal year-to-year swing, so there was no lost ground to win back.";
+    const fell = (recovery.indicators || []).filter((i) => i.role === "index" && i.fell_beyond_normal).map((i) => i.name.toLowerCase());
+    let detail;
+    if (!fell.length) {
+      detail = "No indicator worsened by more than its normal year-to-year swing, so there was no lost ground to win back.";
+    } else {
+      const range = fell.length === 1 ? "its normal range" : "their normal ranges";
+      detail = `${capitalise(listNames(fell))} moved outside ${range}, but the index never dropped below ${Math.round(h.worst_value)}, so overall little ground was lost.`;
+    }
     const spike = priceSpike(context, w);
     if (spike) {
       detail += ` The hit showed up in prices instead: inflation peaked at ${spike.value.toFixed(1)}% in ${formatPeriod(spike.period)}, up from ${spike.base.toFixed(1)}% before.`;
@@ -103,9 +112,10 @@ export function headline(recovery, context) {
   const one = custom ? `its level before ${since}` : "its pre-shock level";
   const many = custom ? `their levels before ${since}` : "their pre-shock levels";
   let detail;
-  if (behind.length === 0) detail = `Every indicator is back near or above ${custom ? `its level before ${since}` : "its pre-shock level"}.`;
-  else if (behind.length === 1) detail = `${capitalise(behind[0])} is still below ${one}.`;
-  else detail = `${capitalise(listNames(behind))} are still below ${many}.`;
+  // "behind", not "below": for unemployment, being behind means being higher
+  if (behind.length === 0) detail = `Every indicator is back near ${custom ? `its level before ${since}` : "its pre-shock level"} or better.`;
+  else if (behind.length === 1) detail = `${capitalise(behind[0])} is still behind ${one}.`;
+  else detail = `${capitalise(listNames(behind))} are still behind ${many}.`;
   return { title, detail: note + detail, steady: false };
 }
 
@@ -154,7 +164,7 @@ export function weightSummary(s, groupNames = {}) {
   const lo = Math.round(s.latest_low);
   const hi = Math.round(s.latest_high);
   const sentences = [
-    `Across all ${s.weightings} weightings with each area between ${pct(s.min_weight)} and ${pct(s.max_weight)}, the index for ${formatPeriod(s.latest_period)} ranges from ${lo} to ${hi} (equal weights: ${Math.round(s.latest_equal)}).`,
+    `Across all ${s.weightings} weightings with each category between ${pct(s.min_weight)} and ${pct(s.max_weight)}, the index for ${formatPeriod(s.latest_period)} ranges from ${lo} to ${hi} (equal weights: ${Math.round(s.latest_equal)}).`,
   ];
   if (s.latest_low >= 100) sentences.push("Every one of them puts Spain at or above its pre-shock level.");
   else if (s.latest_high < 100) sentences.push("Every one of them puts Spain still short of its pre-shock level.");
@@ -169,9 +179,9 @@ export function weightSummary(s, groupNames = {}) {
   } else if (best.correlation - equal.correlation < FIT_GAIN_WORTH_NOTING) {
     sentences.push(`Weights tuned to track GDP barely improve the match (${fixed2(equal.correlation)} to ${fixed2(best.correlation)}), so equal weights stay.`);
   } else {
-    const [area, weight] = Object.entries(best.weights).reduce((a, b) => (b[1] > a[1] ? b : a));
+    const [category, weight] = Object.entries(best.weights).reduce((a, b) => (b[1] > a[1] ? b : a));
     sentences.push(
-      `Weights tuned to GDP raise the match from ${fixed2(equal.correlation)} to ${fixed2(best.correlation)}, but only by putting ${pct(weight)} on ${groupNames[area] || area}, which is unlikely to hold for the next shock.`,
+      `Weights tuned to GDP raise the match from ${fixed2(equal.correlation)} to ${fixed2(best.correlation)}, but only by putting ${pct(weight)} on ${groupNames[category] || category}, which is unlikely to hold for the next shock.`,
     );
   }
   return sentences;

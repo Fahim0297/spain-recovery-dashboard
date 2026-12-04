@@ -93,9 +93,9 @@ function Body({ recovery, context, pulse, status, compare, sensitivity, query })
         <HardestHitPanel hit={r.hardest_hit} window={r.window} />
       </div>
       <GroupPanels recovery={r} />
-      <CompareShocks compare={compare} selectedKey={r.window.key} />
       <IndicatorTable recovery={r} query={query} />
       <WatchList context={context} pulse={pulse} />
+      <CompareShocks compare={compare} selectedKey={r.window.key} />
       <Method
         validation={r.validation}
         sensitivity={sensitivity}

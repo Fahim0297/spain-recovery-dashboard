@@ -25,7 +25,7 @@ export function useApi(url) {
 const COLOR_TOKENS = [
   "ink", "ink-2", "ink-3", "grid", "axis", "hairline", "surface", "page", "index", "index-soft",
   "industry_trade", "labour", "consumer", "tourism_business", "above", "below",
-  "shock-1", "shock-2", "shock-3",
+  "shock-1", "shock-2", "shock-3", "shock-4",
 ];
 
 function readColors() {

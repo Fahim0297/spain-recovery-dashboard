@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -24,10 +23,8 @@ const PLOT_TOP = MARGIN.top;
 const PLOT_HEIGHT = HEIGHT - MARGIN.top - MARGIN.bottom - X_AXIS_HEIGHT;
 const LABEL_GAP = 18; // px between stacked line-end labels
 
-const VIEWS = {
-  five: { label: "First 5 years", months: 60, tick: 12 },
-  all: { label: "All years", months: null, tick: 24 },
-};
+const MAX_MONTH = 60; // the first five years after each shock
+const FADED = 0.35; // opacity of the shocks not chosen above
 
 function yearsLabel(month) {
   if (month % 12 !== 0) return `${month} months after the shock`;
@@ -36,19 +33,16 @@ function yearsLabel(month) {
 }
 
 /**
- * Colour and line style per shock. Only three palette colours stay distinct for every pair
- * of crossing lines (checked with the palette validator), so they go to the shocks that
- * really fell, in order; a shock with no real fall is a grey dashed line and a chosen month
- * a dark solid one. The selected shock is drawn thicker and on top.
+ * Colour and line style per shock, in a fixed order so a shock keeps its colour. The four
+ * colours were checked with the palette validator so every pair stays distinct, for
+ * colour-blind readers too, in light and dark mode. A chosen month is a dark dashed line.
+ * The shock chosen above is drawn thicker and on top; the others are faded.
  */
 function styleShocks(shocks, selectedKey, c) {
   let next = 0;
   return shocks.map((s) => {
-    let color = c["ink-3"];
-    let dash;
-    if (!s.preset) color = c.ink;
-    else if (s.steady) dash = "6 4";
-    else if (next < 3) color = c[`shock-${++next}`];
+    const color = s.preset && next < 4 ? c[`shock-${++next}`] : c.ink;
+    const dash = s.preset ? undefined : "6 4";
     const name = s.preset ? s.label : `${formatPeriod(s.shock)} (chosen month)`;
     return { ...s, name, color, dash, selected: s.key === selectedKey };
   });
@@ -71,7 +65,7 @@ function EndLabels({ lines, maxMonth }) {
     <div className="end-labels" aria-hidden="true" style={{ width: MARGIN.right - 12 }}>
       {ends.map((e) => (
         <span key={e.key} className={e.selected ? "selected" : ""} style={{ top: e.y - 9 }}>
-          <span className="line-key" style={{ color: e.color, borderTopStyle: e.dash ? "dashed" : "solid" }} />
+          <span className="line-key" style={{ color: e.color, borderTopStyle: e.dash ? "dashed" : "solid", opacity: e.selected ? 1 : FADED + 0.25 }} />
           {e.name}
         </span>
       ))}
@@ -89,33 +83,23 @@ function gdpBack(s) {
 
 export function CompareShocks({ compare, selectedKey }) {
   const c = useChartColors();
-  const [view, setView] = useState("five");
   const narrow = useMediaQuery("(max-width: 640px)");
   if (!compare?.shocks?.length) return null;
   const lines = styleShocks(compare.shocks, selectedKey, c);
-  const longest = Math.max(...lines.map((l) => l.path.at(-1)?.month ?? 0));
-  const maxMonth = VIEWS[view].months ?? longest;
+  const maxMonth = MAX_MONTH;
   const rows = Array.from({ length: maxMonth + 1 }, (_, month) => ({ month }));
   for (const l of lines) for (const p of l.path) if (p.month <= maxMonth) rows[p.month][l.key] = p.value;
-  const ticks = Array.from({ length: Math.floor(maxMonth / VIEWS[view].tick) + 1 }, (_, i) => i * VIEWS[view].tick);
+  const ticks = [0, 12, 24, 36, 48, 60];
   const ordered = [...lines.filter((l) => !l.selected), ...lines.filter((l) => l.selected)]; // selected on top
   return (
     <section className="section" aria-labelledby="compare-title">
       <h2 id="compare-title">Compare shocks</h2>
       <p className="lede">
-        Each recovery measured the same way and lined up by time since its shock. 100 = back to the pre-shock level.
+        The first five years of each recovery, measured the same way and lined up by time since the shock. 100 = back to
+        the pre-shock level.
       </p>
       <div className="panel">
-        <div className="table-tools">
-          <span className="small muted">The shock chosen above is drawn thicker.</span>
-          <div role="group" aria-label="Time span" style={{ display: "flex", gap: 6 }}>
-            {Object.entries(VIEWS).map(([key, v]) => (
-              <button key={key} type="button" className="pill" aria-pressed={view === key} onClick={() => setView(key)}>
-                {v.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        <p className="small muted" style={{ marginBottom: 8 }}>The shock chosen at the top of the page is highlighted.</p>
         <div className="compare-chart">
           <ResponsiveContainer width="100%" height={HEIGHT}>
             <LineChart data={rows} margin={narrow ? NARROW_MARGIN : MARGIN}>
@@ -147,7 +131,8 @@ export function CompareShocks({ compare, selectedKey }) {
                   dataKey={l.key}
                   name={l.name}
                   stroke={l.color}
-                  strokeWidth={l.selected ? 3 : 1.75}
+                  strokeWidth={l.selected ? 3 : 2}
+                  strokeOpacity={l.selected ? 1 : FADED}
                   strokeDasharray={l.dash}
                   dot={false}
                   activeDot={{ r: l.selected ? 5 : 3.5, stroke: c.surface, strokeWidth: 2 }}
@@ -168,12 +153,6 @@ export function CompareShocks({ compare, selectedKey }) {
               </span>
             ))}
           </div>
-        )}
-        {view === "all" && (
-          <p className="small muted" style={{ marginTop: 8 }}>
-            Later shocks show up in older lines too: the sharp drops in the 2012 and 2008 lines, around 8 and 11 years
-            in, are Covid.
-          </p>
         )}
         <div className="table-scroll">
           <table className="compare-table">
@@ -196,7 +175,7 @@ export function CompareShocks({ compare, selectedKey }) {
                     {l.name}
                   </th>
                   {l.steady ? (
-                    <td colSpan={3} className="steady-note">No real fall: no indicator left its normal range</td>
+                    <td colSpan={3} className="steady-note">Held steady: no real fall to recover from</td>
                   ) : (
                     <>
                       <td className="num">{reading(l.after_1y)}</td>

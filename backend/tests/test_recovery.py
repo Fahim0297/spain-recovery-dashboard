@@ -1,5 +1,7 @@
 """The Recovery Index maths, on small synthetic series where the right answer is known."""
 
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -8,6 +10,7 @@ from app.config import load_registry
 from app.recovery import (
     InsufficientData,
     Window,
+    calm_periods,
     change_vs_baseline,
     combine,
     compute,
@@ -192,3 +195,35 @@ def test_compute_end_to_end_on_synthetic_data():
     assert result.index.index.iloc[-1] == pytest.approx(50, abs=5)
     assert result.sentiment.index.iloc[-1] == pytest.approx(50, abs=5)
     assert all(r.available for r in result.indicators.values())
+
+
+def test_normal_swing_skips_turbulent_months():
+    """A turbulent stretch (here a made-up crash) inside the calm window must not widen the
+    normal range: the window reaches further back for calm months instead."""
+    idx = pd.period_range("2010-01", "2021-12", freq="M")
+    rng = np.random.default_rng(0)
+    level = 100 + np.cumsum(rng.normal(0, 0.3, len(idx)))
+    series = pd.Series(level, index=idx)
+    series[pd.Period("2018-03", "M") : pd.Period("2019-02", "M")] *= 0.6  # the crash
+    crash = (pd.Period("2018-03", "M"), pd.Period("2020-02", "M"))
+    window = Window(
+        "t", "t", pd.Period("2021-01", "M"), pd.Period("2020-01", "M"), pd.Period("2020-12", "M")
+    )
+    naive = prepare(series, False, window)
+    careful = prepare(series, False, replace(window, turbulent=(crash,)))
+    assert careful.sigma < naive.sigma / 5
+    calm = calm_periods(replace(window, turbulent=(crash,)), 12)
+    # Dec 2020 is skipped too: a year earlier (Dec 2019) is turbulent
+    assert len(calm) == 36 and calm[-1] == pd.Period("2018-02", "M")
+    assert not any(crash[0] <= p <= crash[1] or crash[0] <= p - 12 <= crash[1] for p in calm)
+
+
+def test_quarterly_baseline_ends_before_the_shock_quarter():
+    """Covid began in March 2020: Q1 2020 is the shock quarter, not pre-shock GDP."""
+    q = resolve_window(load_registry(), "covid_2020").in_freq("Q")
+    assert q.shock == pd.Period("2020Q1", "Q")
+    assert q.baseline_start == pd.Period("2019Q1", "Q") and q.baseline_end == pd.Period(
+        "2019Q4", "Q"
+    )
+    q = resolve_window(load_registry(), "gfc_2008").in_freq("Q")  # Sep 2008: baseline was 2007
+    assert q.baseline_end == pd.Period("2007Q4", "Q")

@@ -11,10 +11,9 @@ from dataclasses import dataclass
 import pandas as pd
 
 from app.config import Registry
+from app.recovery import turbulent_periods
 from app.store import Store
 from app.weather import WeatherModel, fit, normalise
-
-SHOCK_EXCLUSION_MONTHS = 24  # months after each preset shock left out of the weather model
 
 
 @dataclass
@@ -22,14 +21,6 @@ class Inputs:
     series: dict[str, pd.Series]
     weather_model: WeatherModel | None
     weather_note: str
-
-
-def shock_exclusions(registry: Registry) -> list[tuple[pd.Period, pd.Period]]:
-    windows = []
-    for preset in registry.shocks.values():
-        start = pd.Period(preset.shock, "M")
-        windows.append((start, start + SHOCK_EXCLUSION_MONTHS - 1))
-    return windows
 
 
 def load_inputs(registry: Registry, store: Store) -> Inputs:
@@ -48,7 +39,7 @@ def load_inputs(registry: Registry, store: Store) -> Inputs:
             {"hdd": store.load("weather_hdd"), "cdd": store.load("weather_cdd")}
         ).dropna()
         try:
-            model = fit(raw, weather, shock_exclusions(registry))
+            model = fit(raw, weather, list(turbulent_periods(registry)))
             series[ind.id] = normalise(raw, weather, model)
             note = (
                 f"Adjusted for weather and working days (explains {model.r2:.0%} of "

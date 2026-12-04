@@ -32,6 +32,25 @@ SEASONAL_SAME_MONTH = {"same_month_baseline", "weather_adjusted"}
 # ---------------------------------------------------------------- shock windows
 
 
+SHOCK_EXCLUSION_MONTHS = 24  # turbulent months after each preset shock, never "normal"
+STEADY_INDEX_LOW = 90  # an index that never dipped below this lost little ground overall
+
+
+def held_steady(indicators_fell: int, index_low: float) -> bool:
+    """No real fall to recover from: no scored indicator left its normal range, or the index
+    as a whole never dropped below 90 (the same line that marks a lagging indicator)."""
+    return indicators_fell == 0 or index_low >= STEADY_INDEX_LOW
+
+
+def turbulent_periods(registry: Registry) -> tuple[tuple[pd.Period, pd.Period], ...]:
+    """The 24 months after each preset shock. They are left out wherever the method needs
+    calm months: the weather model and the normal year-to-year swing."""
+    return tuple(
+        (start, start + SHOCK_EXCLUSION_MONTHS - 1)
+        for start in (pd.Period(p.shock, "M") for p in registry.shocks.values())
+    )
+
+
 @dataclass(frozen=True)
 class Window:
     key: str
@@ -39,17 +58,24 @@ class Window:
     shock: pd.Period  # first month of the shock
     baseline_start: pd.Period
     baseline_end: pd.Period
+    turbulent: tuple[tuple[pd.Period, pd.Period], ...] = ()  # skipped when measuring swings
+    calm_months: int = 36  # how much calm history measures the normal swing
 
     def in_freq(self, freq: str) -> Window:
-        """The same window expressed in another frequency (for quarterly GDP)."""
+        """The same window expressed in another frequency (for quarterly GDP). The baseline
+        ends before the shock's own quarter: a shock in March would otherwise put that
+        quarter inside "pre-shock" GDP."""
         if freq == "M":
             return self
+        shock = self.shock.asfreq(freq)
         return Window(
             self.key,
             self.label,
-            self.shock.asfreq(freq),
+            shock,
             self.baseline_start.asfreq(freq),
-            self.baseline_end.asfreq(freq),
+            min(self.baseline_end.asfreq(freq), shock - 1),
+            tuple((a.asfreq(freq), b.asfreq(freq)) for a, b in self.turbulent),
+            self.calm_months,
         )
 
 
@@ -69,6 +95,8 @@ def resolve_window(
             shock,
             shock - months,
             shock - 1,
+            turbulent_periods(registry),
+            registry.index.calm_window_months,
         )
     if key is None:
         key, preset = registry.default_shock
@@ -80,6 +108,8 @@ def resolve_window(
         pd.Period(preset.shock, "M"),
         pd.Period(preset.baseline[0], "M"),
         pd.Period(preset.baseline[1], "M"),
+        turbulent_periods(registry),
+        registry.index.calm_window_months,
     )
 
 
@@ -97,9 +127,28 @@ class Prepared:
     sigma: float  # normal year-to-year swing, in the same units as x
 
 
-def prepare(
-    series: pd.Series, seasonal_same_month: bool, window: Window, calm_years: int = 3
-) -> Prepared:
+def calm_periods(win: Window, per_year: int) -> list[pd.Period]:
+    """The most recent calm periods up to the end of the baseline, enough to fill the calm
+    window. A period is calm if neither it nor the period a year earlier falls in the
+    turbulent months after a known shock. Without this, Covid would sit inside the window
+    used for the 2022 shock and make "normal" swings about five times too wide, so real
+    falls would be dismissed as noise."""
+    needed = win.calm_months * per_year // 12
+
+    def turbulent(p: pd.Period) -> bool:
+        return any(start <= p <= end for start, end in win.turbulent)
+
+    calm, p = [], win.baseline_end
+    for _ in range(4 * needed):  # look back at most four windows' worth
+        if not (turbulent(p) or turbulent(p - per_year)):
+            calm.append(p)
+            if len(calm) == needed:
+                break
+        p -= 1
+    return sorted(calm)
+
+
+def prepare(series: pd.Series, seasonal_same_month: bool, window: Window) -> Prepared:
     """Put a raw series on a comparable footing.
 
     Raises InsufficientData if there is not enough history before the shock to define a
@@ -116,9 +165,7 @@ def prepare(
     if baseline.notna().sum() < 0.8 * len(base_periods):
         raise InsufficientData("no data for the pre-shock baseline")
 
-    calm = pd.period_range(
-        win.baseline_end - calm_years * per_year + 1, win.baseline_end, freq=freq
-    )
+    calm = calm_periods(win, per_year)
     if seasonal_same_month:
         same_month = {p.month: v for p, v in baseline.dropna().items()}
         if len(same_month) < 12:
@@ -133,7 +180,7 @@ def prepare(
         changes = series - series.shift(per_year)
     # A month with zero activity a year earlier (e.g. hotels shut in 2020) has no % change.
     changes = changes.replace([np.inf, -np.inf], np.nan).reindex(calm).dropna()
-    if len(changes) < 2 * per_year / 3 * calm_years:  # at least two-thirds of the calm window
+    if len(changes) < 2 / 3 * win.calm_months * per_year / 12:  # two-thirds of the calm window
         raise InsufficientData("not enough history to measure normal year-to-year swings")
     sigma = float(changes.std())
     if not np.isfinite(sigma) or sigma <= 0:

@@ -155,7 +155,7 @@ function Row({ indicator, groupName, query, window, weatherNote, colSpan }) {
 
 const SORTS = {
   weakest: { label: "Weakest first", fn: () => (a, b) => (a.latest_score ?? 999) - (b.latest_score ?? 999) },
-  area: { label: "By area", fn: (order) => (a, b) => order.indexOf(a.group) - order.indexOf(b.group) },
+  category: { label: "By category", fn: (order) => (a, b) => order.indexOf(a.group) - order.indexOf(b.group) },
 };
 
 export function IndicatorTable({ recovery, query }) {

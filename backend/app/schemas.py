@@ -46,7 +46,11 @@ class Headline(BaseModel):
     indicators_scored: int = Field(description="Hard-data indicators that could be scored")
     indicators_fell: int = Field(
         description="Scored indicators that fell further than twice their normal year-to-year "
-        "swing after the shock. Zero means there was no real fall to recover from."
+        "swing after the shock"
+    )
+    steady: bool = Field(
+        description="No real fall to recover from: no indicator left its normal range, or the "
+        "index never dropped below 90"
     )
 
 
@@ -228,7 +232,7 @@ class ShockPathOut(BaseModel):
     label: str
     shock: str
     preset: bool
-    steady: bool = Field(description="No indicator fell further than its normal range")
+    steady: bool = Field(description="No real fall: same rule as the headline")
     indicators_fell: int
     indicators_scored: int
     path: list[MonthPoint]

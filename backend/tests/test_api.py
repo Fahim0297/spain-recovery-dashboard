@@ -58,17 +58,17 @@ def test_recovery_for_older_shock_explains_missing_indicators(client):
 def test_headline_counts_real_falls(client):
     covid = client.get("/api/recovery").json()["headline"]
     assert covid["indicators_fell"] == covid["indicators_scored"] == 7
-    # Spain's hard data never fell beyond normal swings in 2022: the hit was in prices
-    energy = client.get("/api/recovery", params={"shock": "energy_2022"}).json()["headline"]
-    assert energy["indicators_fell"] == 0
-    assert (
-        "never fell"
-        in client.get("/api/recovery", params={"shock": "energy_2022"}).json()["validation"]["note"]
-    )
-    quiet = client.get("/api/recovery", params={"custom": "2025-04"}).json()
-    assert quiet["headline"]["indicators_fell"] == 0
-    scored = [i for i in quiet["indicators"] if i["role"] == "index"]
-    assert all(i["fell_beyond_normal"] is False for i in scored)
+    assert covid["steady"] is False
+    # 2022: with Covid kept out of the normal-swing window, exports, electricity and new
+    # businesses did fall beyond their normal ranges; the index dipped, then recovered
+    energy = client.get("/api/recovery", params={"shock": "energy_2022"}).json()
+    assert energy["headline"]["indicators_fell"] == 3
+    assert energy["headline"]["steady"] is False
+    assert "never fell" in energy["validation"]["note"]  # GDP kept growing
+    # Apr 2025: one indicator edged past its range, but the index never dipped: held steady
+    quiet = client.get("/api/recovery", params={"custom": "2025-04"}).json()["headline"]
+    assert quiet["indicators_fell"] == 1 and quiet["worst_value"] > 90
+    assert quiet["steady"] is True
 
 
 def test_custom_shock(client):
@@ -136,10 +136,13 @@ def test_hardest_hit_per_shock(client):
     assert covid["id"] == "retail_volume" and covid["worst_period"] == "2020-04"
     assert covid["left_normal_range"] and covid["worst_change"] < -25
     assert hit(shock="gfc_2008")["id"] == "unemployment_rate"
-    assert hit(shock="energy_2022")["id"] == "inflation"  # hard data held up: prices took it
-    assert hit(shock="euro_2012")["id"] == "retail_volume"  # not Covid, eight years later
+    assert hit(shock="energy_2022")["id"] == "electricity_demand"
+    assert hit(shock="euro_2012")["id"] == "unemployment_rate"  # not Covid, eight years later
+    # No core indicator left its range, so the risk that did shows: inflation
+    jan26 = hit(custom="2026-01")
+    assert jan26["id"] == "inflation" and jan26["role"] == "risk" and jan26["left_normal_range"]
     assert hit(custom="2016-01")["worst_period"] == "2020-04"  # agrees with the headline's low
-    assert hit(custom="2025-04")["left_normal_range"] is False
+    assert hit(custom="2025-04")["times_normal_range"] < 1.5
 
 
 def test_pulse_maths():
@@ -158,7 +161,7 @@ def test_compare_endpoint(client):
     keys = [s["key"] for s in body["shocks"]]
     assert keys == ["covid_2020", "energy_2022", "euro_2012", "gfc_2008"]
     energy = body["shocks"][1]
-    assert energy["steady"] and energy["after_5y"] is None
+    assert not energy["steady"] and energy["after_5y"] is None  # not five years of data yet
     with_custom = client.get("/api/compare", params={"custom": "2025-04"}).json()["shocks"]
     assert with_custom[-1]["key"] == "custom" and not with_custom[-1]["preset"]
     assert client.get("/api/compare", params={"custom": "1990-01"}).status_code == 422

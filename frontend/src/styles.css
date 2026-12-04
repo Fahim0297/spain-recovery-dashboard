@@ -22,6 +22,7 @@
   --shock-1: #257de0;
   --shock-2: #f47230;
   --shock-3: #00b894;
+  --shock-4: #7b2d6e; /* outside the palette: darker, so it stays distinct from the other three */
   --above: #257de0;
   --below: #ec4647;
   --good-text: #006c10;
@@ -61,6 +62,7 @@
     --shock-1: #338ced;
     --shock-2: #e76624;
     --shock-3: #00a888;
+    --shock-4: #c9b8ff;
     --above: #338ced;
     --below: #eb6263;
     --good-text: #53c556;
