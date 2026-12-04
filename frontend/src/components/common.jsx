@@ -13,9 +13,10 @@ export const NO_ANIMATION = { isAnimationActive: false };
 
 /** Every January in a list of monthly periods, for year ticks. */
 export function yearTicks(periods) {
-  const januaries = periods.filter((p) => p.endsWith("-01"));
+  // the first month (2020-01) or quarter (2020Q1) of each year
+  const starts = periods.filter((p) => p.endsWith("-01") || p.endsWith("Q1"));
   // Over ten years, label every other year so the labels never crowd
-  return januaries.length > 10 ? januaries.filter((p) => Number(p.slice(0, 4)) % 2 === 0) : januaries;
+  return starts.length > 10 ? starts.filter((p) => Number(p.slice(0, 4)) % 2 === 0) : starts;
 }
 
 /** Tooltip: period, then one row per series with a line key, value in tabular figures. */

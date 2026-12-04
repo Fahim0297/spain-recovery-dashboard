@@ -426,7 +426,7 @@ class DashboardService:
             corr = f"{v.correlation:.2f}".replace("-", "\u2212")
             note = (
                 f"{_strength(v.correlation).capitalize()} agreement with GDP scored the same way "
-                f"over the first {v.quarters} quarters after the shock (correlation {corr})."
+                f"over the first {v.quarters} quarters after the shock (correlation\u00a0{corr})."
             )
             if _strength(v.correlation) == "weak":
                 note += " " + _weak_match_reason(v.compared)

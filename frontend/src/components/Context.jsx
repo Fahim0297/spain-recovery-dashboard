@@ -109,7 +109,7 @@ function ValidationChart({ validation }) {
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: -16 }}>
           <CartesianGrid stroke={c.grid} vertical={false} />
-          <XAxis dataKey="period" ticks={data.map((d) => d.period).filter((p) => p.endsWith("Q1"))} tickFormatter={(p) => p.slice(0, 4)} {...axisProps(c)} />
+          <XAxis dataKey="period" ticks={yearTicks(data.map((d) => d.period))} tickFormatter={(p) => p.slice(0, 4)} {...axisProps(c)} />
           <YAxis domain={[0, 110]} ticks={[0, 25, 50, 75, 100]} {...axisProps(c)} axisLine={false} />
           {compared.length > 1 && (
             <ReferenceArea x1={compared[0].period} x2={compared.at(-1).period} y1={0} y2={110}
