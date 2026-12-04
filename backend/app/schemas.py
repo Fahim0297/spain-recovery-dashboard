@@ -43,6 +43,11 @@ class Headline(BaseModel):
     momentum: Momentum | None
     indicators_used: int
     indicators_total: int
+    indicators_scored: int = Field(description="Hard-data indicators that could be scored")
+    indicators_fell: int = Field(
+        description="Scored indicators that fell further than twice their normal year-to-year "
+        "swing after the shock. Zero means there was no real fall to recover from."
+    )
 
 
 class Freshness(BaseModel):
@@ -73,6 +78,9 @@ class IndicatorSummary(BaseModel):
     latest_value: float | None
     latest_score: float | None
     change_vs_baseline: float | None
+    fell_beyond_normal: bool | None = Field(
+        description="Fell further than twice its normal swing after the shock"
+    )
     freshness: Freshness
 
 
@@ -96,6 +104,9 @@ class ValidationOut(BaseModel):
     gdp: list[Point]
     index: list[Point]
     note: str
+    gdp_fell: bool = Field(description="GDP fell further than twice its normal swing")
+    gdp_change: float | None = Field(description="Latest GDP, % against its pre-shock level")
+    gdp_period: str | None = Field(description="Quarter of the latest GDP figure")
 
 
 class RecoveryOut(BaseModel):

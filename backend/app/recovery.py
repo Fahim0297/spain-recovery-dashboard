@@ -142,16 +142,32 @@ def prepare(
     return Prepared(x=x.sort_index(), mu=mu, sigma=sigma)
 
 
+def _gap(prep: Prepared, higher_is_better: bool, shock: pd.Period) -> pd.Series:
+    """How far below the pre-shock level each value is, from the shock on (positive = worse)."""
+    direction = 1 if higher_is_better else -1
+    return direction * (prep.mu - prep.x[prep.x.index >= shock])
+
+
 def score(
     prep: Prepared, higher_is_better: bool, shock: pd.Period, floor_multiplier: float, cap: float
 ) -> pd.Series:
     """Share of the lost ground recovered, month by month from the shock onwards."""
-    direction = 1 if higher_is_better else -1
-    post = prep.x[prep.x.index >= shock]
-    gap = direction * (prep.mu - post)  # positive = worse than before the shock
+    gap = _gap(prep, higher_is_better, shock)
     worst = gap.cummax()  # worst gap so far: uses only data available at each point in time
     denominator = np.maximum(worst, floor_multiplier * prep.sigma)
     return (100 * (1 - gap / denominator)).clip(lower=0, upper=cap)
+
+
+def fell_beyond_normal(
+    prep: Prepared, higher_is_better: bool, shock: pd.Period, floor_multiplier: float
+) -> bool:
+    """Did the indicator ever fall further than its normal swing after the shock?
+
+    The same test the score uses to tell a real fall from noise, so a month with no real
+    fall is not described as a recovery.
+    """
+    gap = _gap(prep, higher_is_better, shock)
+    return bool((gap > floor_multiplier * prep.sigma).any())
 
 
 def change_vs_baseline(prep: Prepared, seasonal_same_month: bool, compare_as: str) -> pd.Series:
@@ -218,6 +234,7 @@ class IndicatorResult:
     scores: pd.Series = field(default_factory=lambda: pd.Series(dtype=float))
     change: pd.Series = field(default_factory=lambda: pd.Series(dtype=float))
     reason: str = ""  # why the indicator is not available for this shock
+    fell: bool = False  # fell further than its normal swing at some point after the shock
 
     @property
     def available(self) -> bool:
@@ -228,8 +245,10 @@ class IndicatorResult:
 class Validation:
     gdp_scores: pd.Series
     index_quarterly: pd.Series
-    correlation: float | None
+    correlation: float | None  # None when GDP did not really fall or there are too few quarters
     quarters: int
+    gdp_change: pd.Series  # % against the pre-shock level, from the shock on
+    gdp_fell: bool  # fell further than its normal swing, the same test as the indicators
 
 
 @dataclass
@@ -258,14 +277,16 @@ def _score_indicator(
         prep = prepare(series, seasonal, window)
     except InsufficientData as exc:
         return IndicatorResult(ind, None, reason=str(exc))
-    s = score(
+    shock = window.in_freq(prep.x.index.freqstr[0]).shock
+    floor = registry.index.floor_multiplier
+    s = score(prep, ind.higher_is_better, shock, floor, registry.index.score_cap)
+    return IndicatorResult(
+        ind,
         prep,
-        ind.higher_is_better,
-        window.in_freq(prep.x.index.freqstr[0]).shock,
-        registry.index.floor_multiplier,
-        registry.index.score_cap,
+        s,
+        change_vs_baseline(prep, seasonal, ind.compare_as),
+        fell=fell_beyond_normal(prep, ind.higher_is_better, shock, floor),
     )
-    return IndicatorResult(ind, prep, s, change_vs_baseline(prep, seasonal, ind.compare_as))
 
 
 def compute(registry: Registry, data: dict[str, pd.Series], window: Window) -> RecoveryResult:
@@ -302,20 +323,23 @@ def _validate(
         prep = prepare(data[gdp_ind.id], False, window)
     except InsufficientData:
         return None
-    gdp = score(
-        prep,
-        True,
-        window.in_freq("Q").shock,
-        registry.index.floor_multiplier,
-        registry.index.score_cap,
-    )
+    shock = window.in_freq("Q").shock
+    floor = registry.index.floor_multiplier
+    gdp = score(prep, True, shock, floor, registry.index.score_cap)
+    fell = fell_beyond_normal(prep, True, shock, floor)
     quarterly = index.groupby(index.index.asfreq("Q")).mean()
     horizon = window.in_freq("Q").shock + registry.index.validation_quarters
     both = pd.concat([quarterly, gdp], axis=1, keys=["index", "gdp"]).dropna()
     both = both[both.index < horizon]
     corr = None
-    if len(both) >= 4 and both["gdp"].std() > 0 and both["index"].std() > 0:
+    if fell and len(both) >= 4 and both["gdp"].std() > 0 and both["index"].std() > 0:
         corr = float(both["index"].corr(both["gdp"]))
+    change = change_vs_baseline(prep, False, "percent")
     return Validation(
-        gdp_scores=gdp, index_quarterly=quarterly, correlation=corr, quarters=len(both)
+        gdp_scores=gdp,
+        index_quarterly=quarterly,
+        correlation=corr,
+        quarters=len(both),
+        gdp_change=change[change.index >= shock],
+        gdp_fell=fell,
     )

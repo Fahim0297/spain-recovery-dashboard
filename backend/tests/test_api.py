@@ -55,6 +55,22 @@ def test_recovery_for_older_shock_explains_missing_indicators(client):
     assert "business_registrations" in missing and "baseline" in missing["business_registrations"]
 
 
+def test_headline_counts_real_falls(client):
+    covid = client.get("/api/recovery").json()["headline"]
+    assert covid["indicators_fell"] == covid["indicators_scored"] == 7
+    # Spain's hard data never fell beyond normal swings in 2022: the hit was in prices
+    energy = client.get("/api/recovery", params={"shock": "energy_2022"}).json()["headline"]
+    assert energy["indicators_fell"] == 0
+    assert (
+        "never fell"
+        in client.get("/api/recovery", params={"shock": "energy_2022"}).json()["validation"]["note"]
+    )
+    quiet = client.get("/api/recovery", params={"custom": "2025-04"}).json()
+    assert quiet["headline"]["indicators_fell"] == 0
+    scored = [i for i in quiet["indicators"] if i["role"] == "index"]
+    assert all(i["fell_beyond_normal"] is False for i in scored)
+
+
 def test_custom_shock(client):
     body = client.get("/api/recovery", params={"custom": "2024-10"}).json()
     assert body["window"]["key"] == "custom" and body["window"]["baseline_end"] == "2024-09"

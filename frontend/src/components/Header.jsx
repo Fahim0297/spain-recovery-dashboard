@@ -1,5 +1,5 @@
 import { CheckCircle2, AlertTriangle, RefreshCw } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { relativeTime } from "../format.js";
 import { freshnessSummary, lastChecked } from "../insight.js";
@@ -88,5 +88,32 @@ export function ShockPicker({ shocks, selected, custom, onPreset, onCustom }) {
       ))}
       <MonthPicker value={custom} onChange={onCustom} />
     </fieldset>
+  );
+}
+
+/**
+ * The shock choice stays pinned to the top while scrolling. Once pinned it also shows the
+ * dashboard name, which links back to the top.
+ */
+export function ShockBar(props) {
+  const sentinel = useRef(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = sentinel.current;
+    if (!el || !("IntersectionObserver" in window)) return undefined;
+    const observer = new IntersectionObserver(([entry]) => setStuck(!entry.isIntersecting));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <>
+      <div ref={sentinel} className="shock-sentinel" aria-hidden="true" />
+      <div className={`shock-bar${stuck ? " stuck" : ""}`}>
+        <a className="shock-bar-title" href="#top" tabIndex={stuck ? 0 : -1} aria-hidden={!stuck}>
+          Spain Recovery Monitor
+        </a>
+        <ShockPicker {...props} />
+      </div>
+    </>
   );
 }

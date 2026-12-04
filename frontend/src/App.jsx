@@ -1,8 +1,8 @@
 import { useCallback, useState } from "react";
 
-import { IndexChart, GroupPanels, PulseChart } from "./components/Charts.jsx";
+import { GdpPanel, GroupPanels, IndexChart } from "./components/Charts.jsx";
 import { Method, WatchList } from "./components/Context.jsx";
-import { Header, ShockPicker } from "./components/Header.jsx";
+import { Header, ShockBar } from "./components/Header.jsx";
 import { Hero } from "./components/Hero.jsx";
 import { IndicatorTable } from "./components/Indicators.jsx";
 import { useApi } from "./hooks.js";
@@ -52,9 +52,9 @@ export default function App() {
   };
 
   return (
-    <div className="page">
+    <div className="page" id="top">
       <Header status={status.data} onRefresh={refresh} refreshing={refreshing} message={message} />
-      <ShockPicker shocks={shocks.data} selected={preset} custom={custom} onPreset={choosePreset} onCustom={setCustom} />
+      <ShockBar shocks={shocks.data} selected={preset} custom={custom} onPreset={choosePreset} onCustom={setCustom} />
       <Body recovery={recovery} context={context.data} pulse={pulse.data} status={status.data} query={query} />
       <footer className="colophon">
         Data from Eurostat, INE, Red Eléctrica, the ECB and Open-Meteo. Built as a prototype with FastAPI and React.
@@ -76,15 +76,15 @@ function Body({ recovery, context, pulse, status, query }) {
   return (
     <main style={{ opacity: recovery.loading ? 0.6 : 1, transition: "opacity 120ms" }}>
       {recovery.error && <p className="reason">{recovery.error.message}</p>}
-      <Hero recovery={r} />
+      <Hero recovery={r} context={context} />
       <div className="grid-2">
         <IndexChart recovery={r} />
-        <PulseChart pulse={pulse} />
+        <GdpPanel validation={r.validation} />
       </div>
       <GroupPanels recovery={r} />
       <IndicatorTable recovery={r} query={query} />
-      <WatchList context={context} />
-      <Method recovery={r} status={status} />
+      <WatchList context={context} pulse={pulse} />
+      <Method status={status} />
     </main>
   );
 }

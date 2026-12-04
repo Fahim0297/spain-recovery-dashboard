@@ -10,8 +10,9 @@ import {
 } from "recharts";
 
 import { axisScale, axisValue, formatChange, formatPeriod, formatValue } from "../format.js";
-import { useChartColors } from "../hooks.js";
-import { ChartTooltip, Freshness, NO_ANIMATION, axisProps, yearTicks } from "./common.jsx";
+import { useChartColors, useHoverPoint } from "../hooks.js";
+import { PulseChart } from "./Charts.jsx";
+import { Freshness, NO_ANIMATION, axisProps, yearTicks } from "./common.jsx";
 
 const NOTES = {
   inflation: "Price shocks hurt confidence and real incomes even when output holds up, as in 2022.",
@@ -21,29 +22,31 @@ const NOTES = {
   tourist_spending: "In current euros, so inflation flatters the comparison with earlier years.",
 };
 
-function MiniChart({ item }) {
+function MiniChart({ item, data, handlers }) {
   const c = useChartColors();
-  const data = item.series.map((p) => ({ period: p.period, value: p.value }));
   const values = data.map((d) => d.value);
   if (item.target !== null) values.push(item.target);
   const y = axisScale(values);
   return (
     <ResponsiveContainer width="100%" height={130}>
-      <LineChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
+      <LineChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }} {...handlers}>
         <CartesianGrid stroke={c.grid} vertical={false} />
         <XAxis dataKey="period" ticks={yearTicks(data.map((d) => d.period)).filter((_, i) => i % 2 === 0)} tickFormatter={(p) => p.slice(0, 4)} {...axisProps(c)} />
         <YAxis domain={y.domain} ticks={y.ticks} tickFormatter={(v) => axisValue(v, item.unit)} width={44} interval={0} {...axisProps(c)} axisLine={false} />
         {item.target !== null && (
           <ReferenceLine y={item.target} stroke={c["ink-3"]} strokeDasharray="4 3" />
         )}
-        <Tooltip cursor={{ stroke: c.axis }} content={<ChartTooltip rows={[{ name: item.name, color: c.index, get: (d) => d.value, format: (v) => formatValue(v, item.unit) }]} />} />
+        <Tooltip cursor={{ stroke: c.axis }} content={() => null} />
         <Line dataKey="value" stroke={c.index} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
       </LineChart>
     </ResponsiveContainer>
   );
 }
 
+/** One watched series. Hovering the chart shows that month's value in place of the latest. */
 function WatchItem({ item }) {
+  const data = item.series.map((p) => ({ period: p.period, value: p.value }));
+  const [hover, handlers] = useHoverPoint(data);
   const comparison =
     item.target !== null && item.latest_value !== null
       ? `${formatChange(item.latest_value - item.target, "points")} against the ${item.target}% target (dashed line)`
@@ -51,58 +54,31 @@ function WatchItem({ item }) {
   return (
     <article className="panel watch-item">
       <h3>{item.name}</h3>
-      <p className="big num">{formatValue(item.latest_value, item.unit)}</p>
+      <p className="big num">{formatValue(hover ? hover.value : item.latest_value, item.unit)}</p>
       <p className="compare">
-        {formatPeriod(item.latest_period)}: {comparison}.
+        {hover ? `${formatPeriod(hover.period)}.` : `${formatPeriod(item.latest_period)}: ${comparison}.`}
       </p>
-      <MiniChart item={item} />
+      <MiniChart item={item} data={data} handlers={handlers} />
       <p className="why">{NOTES[item.id] || item.why}</p>
       <p className="status"><Freshness freshness={item.freshness} /></p>
     </article>
   );
 }
 
-export function WatchList({ context }) {
+export function WatchList({ context, pulse }) {
   if (!context) return null;
   const risks = context.filter((i) => i.role === "risk");
   const tourism = context.filter((i) => i.role === "tourism_detail");
   return (
     <section className="section" aria-labelledby="watch-title">
       <h2 id="watch-title">Also watched</h2>
-      <p className="lede">Risks that could knock the recovery off course, and more detail on tourism. None of these are scored in the index.</p>
+      <p className="lede">Risks that could knock the recovery off course, more detail on tourism, and a live electricity signal.</p>
+      <p className="lede-note">None of these are scored in the index.</p>
       <div className="watch">
         {[...risks, ...tourism].map((item) => <WatchItem key={item.id} item={item} />)}
       </div>
+      <PulseChart pulse={pulse} />
     </section>
-  );
-}
-
-/** The index (averaged per quarter) against GDP scored the same way. */
-function ValidationChart({ validation }) {
-  const c = useChartColors();
-  const gdp = Object.fromEntries(validation.gdp.map((p) => [p.period, p.value]));
-  const data = validation.index.map((p) => ({ period: p.period, index: p.value, gdp: gdp[p.period] ?? null }));
-  return (
-    <>
-      <div className="legend" style={{ marginBottom: 4 }}>
-        <span><span className="line-key" style={{ color: c.index }} />Recovery Index, quarterly average</span>
-        <span><span className="line-key" style={{ color: c.activity }} />Real GDP, scored the same way</span>
-      </div>
-      <ResponsiveContainer width="100%" height={220}>
-        <LineChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: -16 }}>
-          <CartesianGrid stroke={c.grid} vertical={false} />
-          <XAxis dataKey="period" ticks={data.map((d) => d.period).filter((p) => p.endsWith("Q1"))} tickFormatter={(p) => p.slice(0, 4)} {...axisProps(c)} />
-          <YAxis domain={[0, 110]} ticks={[0, 25, 50, 75, 100]} {...axisProps(c)} axisLine={false} />
-          <ReferenceLine y={100} stroke={c.axis} />
-          <Tooltip cursor={{ stroke: c.axis }} content={<ChartTooltip rows={[
-            { name: "Recovery Index", color: c.index, get: (d) => d.index, format: (v) => v.toFixed(1) },
-            { name: "Real GDP", color: c.activity, get: (d) => d.gdp, format: (v) => v.toFixed(1) },
-          ]} />} />
-          <Line dataKey="index" stroke={c.index} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
-          <Line dataKey="gdp" stroke={c.activity} strokeWidth={2} dot={{ r: 3, stroke: c.surface, strokeWidth: 1.5, fill: c.activity }} activeDot={{ r: 5, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
-        </LineChart>
-      </ResponsiveContainer>
-    </>
   );
 }
 
@@ -112,10 +88,10 @@ const ASSUMPTIONS = [
   ["Late releases.", "A value stands in for up to three months while the next one is due. A month is published only when every area has data."],
   ["Weather.", "Electricity demand is adjusted for temperature and working days. Rooftop solar, which grid data does not see, still pulls it down over time."],
   ["Limits.", "The index measures recovery from a sharp fall. Slow, double-dip downturns such as 2008 fit it poorly: there it barely tracks GDP."],
+  ["No real fall.", "If no indicator fell further than its normal swing after the chosen month, the headline says so instead of describing a recovery."],
 ];
 
-export function Method({ recovery, status }) {
-  const v = recovery.validation;
+export function Method({ status }) {
   return (
     <section className="section" aria-labelledby="method-title">
       <h2 id="method-title">How the Recovery Index works</h2>
@@ -142,28 +118,16 @@ export function Method({ recovery, status }) {
         Score = 100 × (1 − gap now ÷ worst gap since the shock). A fall smaller than twice the normal swing is treated as noise,
         scores are capped at 110, and indicators where lower is better (unemployment) are flipped.
       </p>
-      <div className="grid-2 method-panels">
-        <section className="panel" aria-labelledby="gdp-title">
-          <div className="panel-head">
-            <h3 id="gdp-title">Checked against official GDP</h3>
-            <p className="lede">
-              {v?.note || "GDP is not available for this shock yet."}
-              {v?.correlation !== null && v?.correlation !== undefined && ` Correlation: ${v.correlation.toFixed(2)}.`}
-            </p>
-          </div>
-          {v && v.gdp.length > 0 && <ValidationChart validation={v} />}
-        </section>
-        <section className="panel" aria-labelledby="assumptions-title">
-          <div className="panel-head">
-            <h3 id="assumptions-title">Assumptions and limits</h3>
-          </div>
-          <ul className="assumptions">
-            {ASSUMPTIONS.map(([lead, text]) => (
-              <li key={lead}><b>{lead}</b> {text}</li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <section className="panel method-panels" aria-labelledby="assumptions-title">
+        <div className="panel-head">
+          <h3 id="assumptions-title">Assumptions and limits</h3>
+        </div>
+        <ul className="assumptions">
+          {ASSUMPTIONS.map(([lead, text]) => (
+            <li key={lead}><b>{lead}</b> {text}</li>
+          ))}
+        </ul>
+      </section>
       <section className="panel sources-panel" aria-labelledby="sources-title">
         <div className="panel-head">
           <h3 id="sources-title">Sources and freshness</h3>

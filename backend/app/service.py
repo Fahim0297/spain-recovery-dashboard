@@ -166,6 +166,7 @@ class DashboardService:
             latest_value=latest_value,
             latest_score=latest_score,
             change_vs_baseline=change,
+            fell_beyond_normal=r.fell if r is not None and r.available else None,
             freshness=self._indicator_freshness(ind),
         )
 
@@ -184,6 +185,9 @@ class DashboardService:
         headline = None
         if not index.empty:
             m = result.momentum()
+            available = [
+                r for i in scored if (r := result.indicators.get(i.id)) is not None and r.available
+            ]
             headline = schemas.Headline(
                 value=float(index.iloc[-1]),
                 period=_fmt(index.index[-1]),
@@ -192,6 +196,8 @@ class DashboardService:
                 momentum=schemas.Momentum(**m) if m else None,
                 indicators_used=int(result.index.coverage.get(index.index[-1], 0)),
                 indicators_total=len(scored),
+                indicators_scored=len(available),
+                indicators_fell=sum(r.fell for r in available),
             )
         groups = []
         for key, group in self.registry.groups.items():
@@ -242,8 +248,18 @@ class DashboardService:
         v = result.validation
         if v is None:
             return None
-        if v.correlation is None:
-            note = "GDP did not fall after this shock, so there is no recovery to compare."
+        if not v.gdp_fell:
+            note = (
+                "GDP never fell further than its normal year-to-year swing, so there is no "
+                "recovery to compare."
+            )
+        elif v.quarters < 4:
+            note = f"Only {v.quarters} quarters of GDP so far, too few to compare."
+        elif v.correlation is None:
+            note = (
+                f"GDP held steady over the first {v.quarters} quarters compared; its fall came "
+                "later, so the two cannot be checked against each other."
+            )
         else:
             strength = (
                 "strong" if v.correlation >= 0.8 else "moderate" if v.correlation >= 0.5 else "weak"
@@ -258,10 +274,14 @@ class DashboardService:
                     "crises such as 2008."
                 )
         start = result.window.in_freq("Q").shock
+        change = v.gdp_change.dropna()
         return schemas.ValidationOut(
             correlation=_num(v.correlation),
             quarters=v.quarters,
             note=note,
+            gdp_fell=v.gdp_fell,
+            gdp_change=_num(change.iloc[-1]) if not change.empty else None,
+            gdp_period=_fmt(change.index[-1]) if not change.empty else None,
             gdp=_points(v.gdp_scores[v.gdp_scores.index >= start]),
             index=_points(v.index_quarterly[v.index_quarterly.index >= start]),
         )

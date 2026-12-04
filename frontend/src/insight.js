@@ -1,5 +1,7 @@
 // Turns API results into the sentences and groupings the dashboard shows.
 
+import { formatPeriod } from "./format.js";
+
 export const LAGGING_BELOW = 90; // an indicator scoring under 90 has not won back its ground
 
 /** "the 2020 Covid-19 shock" or "the shock that began in Apr 2025". */
@@ -27,25 +29,84 @@ function listNames(names) {
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/** The headline sentence and the line under it, written from the data. */
-export function headline(recovery) {
+const NAME_LOW_AFTER_MONTHS = 3; // for a chosen month, a low further away than this is named
+const PRICE_SPIKE_POINTS = 3; // inflation this far above its pre-shock average is a price shock
+const PRICE_WINDOW_MONTHS = 24; // only a rise within two years of the shock counts
+
+function monthsBetween(from, to) {
+  const [y1, m1] = from.split("-").map(Number);
+  const [y2, m2] = to.split("-").map(Number);
+  return (y2 - y1) * 12 + (m2 - m1);
+}
+
+function howLong(months) {
+  return months < 24 ? `${months} months` : `about ${Math.round(months / 12)} years`;
+}
+
+/**
+ * Inflation's peak in the two years after the shock, if it rose well above its own pre-shock
+ * average: the sign of a price shock rather than an output shock (as in 2022).
+ */
+export function priceSpike(context, window) {
+  const inflation = context?.find((i) => i.id === "inflation");
+  const points = (inflation?.series || []).filter((p) => p.value !== null);
+  const before = points.filter((p) => p.period >= window.baseline_start && p.period <= window.baseline_end);
+  const after = points.filter((p) => p.period >= window.shock && monthsBetween(window.shock, p.period) < PRICE_WINDOW_MONTHS);
+  if (!before.length || !after.length) return null;
+  const base = before.reduce((sum, p) => sum + p.value, 0) / before.length;
+  const peak = after.reduce((a, b) => (b.value > a.value ? b : a));
+  return peak.value - base >= PRICE_SPIKE_POINTS ? { ...peak, base } : null;
+}
+
+/**
+ * The headline and the line under it, written from the data. Three situations:
+ * nothing fell beyond normal swings (no ground was lost), a chosen month whose deepest fall
+ * came well after it (usually a later shock), and an ordinary recovery from a fall.
+ */
+export function headline(recovery, context) {
   const h = recovery?.headline;
-  const shock = shockName(recovery?.window);
+  const w = recovery?.window;
+  const shock = shockName(w);
   if (!h) {
     return { title: `There is not enough data to score ${shock} yet.`, detail: "" };
   }
+  const custom = w?.key === "custom";
+  const since = custom ? formatPeriod(w.shock) : null;
+
+  if (h.indicators_fell === 0) {
+    const title = custom
+      ? `Spain's economy held steady after ${since}.`
+      : `Spain's hard data held up through ${shock}.`;
+    let detail = "No indicator fell further than its normal year-to-year swing, so there was no lost ground to win back.";
+    const spike = priceSpike(context, w);
+    if (spike) {
+      detail += ` The hit showed up in prices instead: inflation peaked at ${spike.value.toFixed(1)}% in ${formatPeriod(spike.period)}, up from ${spike.base.toFixed(1)}% before.`;
+    }
+    return { title, detail, steady: true };
+  }
+
   const value = Math.round(h.value);
+  const gap = custom ? monthsBetween(w.shock, h.worst_period) : 0;
   let title;
-  if (value >= 100) title = `Spain has won back all the ground it lost in ${shock}.`;
+  let note = "";
+  if (gap > NAME_LOW_AFTER_MONTHS) {
+    const fall = `its deepest fall since ${since}`;
+    if (value >= 100) title = `Spain has won back all the ground lost in ${fall}.`;
+    else if (value <= 5) title = `Spain is still close to ${fall}.`;
+    else title = `Spain has won back ${value}% of the ground lost in ${fall}.`;
+    note = `That low came in ${formatPeriod(h.worst_period)}, ${howLong(gap)} after the month chosen. To measure a shock from its start, pick the month it began. `;
+  } else if (value >= 100) title = `Spain has won back all the ground it lost in ${shock}.`;
   else if (value <= 5) title = `Spain is still close to its lowest point since ${shock}.`;
   else title = `Spain has won back ${value}% of the ground it lost in ${shock}.`;
 
   const behind = lagging(recovery.indicators).map((i) => i.name.toLowerCase());
+  const one = custom ? `its level before ${since}` : "its pre-shock level";
+  const many = custom ? `their levels before ${since}` : "their pre-shock levels";
   let detail;
-  if (behind.length === 0) detail = "Every indicator is back near or above its pre-shock level.";
-  else if (behind.length === 1) detail = `${capitalise(behind[0])} is still behind its pre-shock level.`;
-  else detail = `${capitalise(listNames(behind))} are still behind their pre-shock levels.`;
-  return { title, detail };
+  if (behind.length === 0) detail = `Every indicator is back near or above ${custom ? `its level before ${since}` : "its pre-shock level"}.`;
+  else if (behind.length === 1) detail = `${capitalise(behind[0])} is still below ${one}.`;
+  else detail = `${capitalise(listNames(behind))} are still below ${many}.`;
+  return { title, detail: note + detail, steady: false };
 }
 
 function capitalise(text) {

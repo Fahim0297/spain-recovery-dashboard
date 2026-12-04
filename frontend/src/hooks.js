@@ -24,7 +24,7 @@ export function useApi(url) {
 
 const COLOR_TOKENS = [
   "ink", "ink-2", "ink-3", "grid", "axis", "hairline", "surface", "page", "index", "index-soft",
-  "activity", "labour", "consumer", "tourism_business", "above", "below",
+  "industry_trade", "labour", "consumer", "tourism_business", "above", "below",
 ];
 
 function readColors() {
@@ -42,4 +42,21 @@ export function useChartColors() {
     return () => media.removeEventListener("change", update);
   }, []);
   return colors;
+}
+
+/**
+ * Hover readout for small charts: returns the hovered data point and the chart handlers, so the
+ * panel header can show the values instead of a tooltip box covering a small chart.
+ */
+export function useHoverPoint(data) {
+  const [index, setIndex] = useState(null);
+  const point = index === null ? null : (data[index] ?? null);
+  const handlers = {
+    onMouseMove: (state) => {
+      const i = state?.isTooltipActive ? state.activeTooltipIndex : null;
+      setIndex(i === null || i === undefined ? null : Number(i));
+    },
+    onMouseLeave: () => setIndex(null),
+  };
+  return [point, handlers];
 }

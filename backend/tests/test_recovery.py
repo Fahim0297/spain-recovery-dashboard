@@ -11,6 +11,7 @@ from app.recovery import (
     change_vs_baseline,
     combine,
     compute,
+    fell_beyond_normal,
     prepare,
     resolve_window,
     score,
@@ -72,6 +73,18 @@ def test_small_dip_is_measured_against_normal_swings():
     expected = 100 * (1 - gap / (2 * prep.sigma))
     assert score(prep, True, SHOCK, floor_multiplier=2, cap=110).iloc[0] == pytest.approx(expected)
     assert expected > 50
+
+
+def test_real_fall_is_told_apart_from_normal_swings():
+    hist = wiggly_history()
+    small = prepare(with_path(hist, [99.9, 100.5]), False, WINDOW)  # within normal swings
+    big = prepare(with_path(hist, [80, 95]), False, WINDOW)
+    assert not fell_beyond_normal(small, True, SHOCK, floor_multiplier=2)
+    assert fell_beyond_normal(big, True, SHOCK, floor_multiplier=2)
+    # For unemployment a rise is the fall
+    rates = wiggly_history(level=14, amplitude=0.1)
+    assert fell_beyond_normal(prepare(with_path(rates, [17]), False, WINDOW), False, SHOCK, 2)
+    assert not fell_beyond_normal(prepare(with_path(rates, [11]), False, WINDOW), False, SHOCK, 2)
 
 
 def test_score_uses_only_past_data():

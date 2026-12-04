@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, ChevronRight } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleHelp } from "lucide-react";
 import { Fragment, useState } from "react";
 import {
   Area,
@@ -17,13 +17,6 @@ import { axisScale, axisValue, formatChange, formatPeriod, formatValue } from ".
 import { useApi, useChartColors } from "../hooks.js";
 import { isBetter, LAGGING_BELOW } from "../insight.js";
 import { ChartTooltip, Freshness, NO_ANIMATION, axisProps, yearTicks } from "./common.jsx";
-
-const GROUP_NAMES = {
-  activity: "Activity",
-  labour: "Labour market",
-  consumer: "Consumer",
-  tourism_business: "Tourism & business",
-};
 
 function Sparkline({ indicatorId, query, color }) {
   const { data } = useApi(`/api/indicators/${indicatorId}?${query}`);
@@ -127,7 +120,7 @@ function IndicatorDetail({ indicator, query, window, weatherNote }) {
   );
 }
 
-function Row({ indicator, query, window, weatherNote, colSpan }) {
+function Row({ indicator, groupName, query, window, weatherNote, colSpan }) {
   const [open, setOpen] = useState(false);
   const color = indicator.group ? `var(--${indicator.group})` : "var(--ink-2)";
   return (
@@ -140,7 +133,7 @@ function Row({ indicator, query, window, weatherNote, colSpan }) {
           </button>
           <span className="group-tag">
             <span className="key" style={{ background: color }} />
-            {GROUP_NAMES[indicator.group] || ""}
+            {groupName || ""}
           </span>
         </td>
         <td className="col-trend"><Sparkline indicatorId={indicator.id} query={query} color={color} /></td>
@@ -161,22 +154,25 @@ function Row({ indicator, query, window, weatherNote, colSpan }) {
 }
 
 const SORTS = {
-  weakest: { label: "Weakest first", fn: (a, b) => (a.latest_score ?? 999) - (b.latest_score ?? 999) },
-  area: { label: "By area", fn: (a, b) => Object.keys(GROUP_NAMES).indexOf(a.group) - Object.keys(GROUP_NAMES).indexOf(b.group) },
+  weakest: { label: "Weakest first", fn: () => (a, b) => (a.latest_score ?? 999) - (b.latest_score ?? 999) },
+  area: { label: "By area", fn: (order) => (a, b) => order.indexOf(a.group) - order.indexOf(b.group) },
 };
 
 export function IndicatorTable({ recovery, query }) {
   const [sort, setSort] = useState("weakest");
-  const index = recovery.indicators.filter((i) => i.role === "index").sort(SORTS[sort].fn);
+  const groupNames = Object.fromEntries(recovery.groups.map((g) => [g.id, g.name]));
+  const order = recovery.groups.map((g) => g.id);
+  const index = recovery.indicators.filter((i) => i.role === "index").sort(SORTS[sort].fn(order));
   const sentiment = recovery.indicators.filter((i) => i.role === "sentiment");
   const props = { query, window: recovery.window, weatherNote: recovery.weather_note, colSpan: 6 };
   return (
     <section className="section" aria-labelledby="indicators-title">
       <h2 id="indicators-title">Indicators</h2>
-      <p className="lede">
-        Score: how much of its lost ground each indicator has won back. The tick marks 100, and blue bars are still under 90.
-        Change: where it stands against its pre-shock level. Open a row for its history and sources.
-      </p>
+      <div className="intro-lines">
+        <p><b>Score:</b> how much of its lost ground each indicator has won back. The tick marks 100, and blue bars are still under 90.</p>
+        <p><b>Change:</b> where it stands against its pre-shock level.</p>
+        <p className="hint"><CircleHelp size={15} aria-hidden="true" />Open a row for its history and sources.</p>
+      </div>
       <div className="panel" style={{ paddingTop: 12 }}>
         <div className="table-tools">
           <span className="small muted">{index.length} hard-data indicators make up the index</span>
@@ -200,11 +196,11 @@ export function IndicatorTable({ recovery, query }) {
             </tr>
           </thead>
           <tbody>
-            {index.map((i) => <Row key={i.id} indicator={i} {...props} />)}
+            {index.map((i) => <Row key={i.id} indicator={i} groupName={groupNames[i.group]} {...props} />)}
             <tr className="subhead">
               <td colSpan={6}>Sentiment signal: surveys, shown for context and not part of the index</td>
             </tr>
-            {sentiment.map((i) => <Row key={i.id} indicator={i} {...props} />)}
+            {sentiment.map((i) => <Row key={i.id} indicator={i} groupName={groupNames[i.group]} {...props} />)}
           </tbody>
         </table>
       </div>

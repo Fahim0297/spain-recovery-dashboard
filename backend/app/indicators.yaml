@@ -22,7 +22,7 @@ country:
   name: Spain
 
 groups:
-  activity: { name: Activity, weight: 0.25 }
+  industry_trade: { name: Industry & trade, weight: 0.25 }
   labour: { name: Labour market, weight: 0.25 }
   consumer: { name: Consumer, weight: 0.25 }
   tourism_business: { name: Tourism & business, weight: 0.25 }
@@ -72,7 +72,7 @@ indicators:
   - id: industrial_production
     name: Industrial production
     role: index
-    group: activity
+    group: industry_trade
     source: { type: eurostat, dataset: sts_inpr_m, filters: { geo: ES, indic_bt: PRD, nace_r2: B-D, s_adj: SCA, unit: I21 } }
     frequency: monthly
     unit: index (2021 = 100)
@@ -85,7 +85,7 @@ indicators:
   - id: exports_volume
     name: Exports volume
     role: index
-    group: activity
+    group: industry_trade
     source: { type: eurostat, dataset: ei_eteu27_2020_m, filters: { geo: ES, indic: ET-T, partner: WORLD, stk_flow: EXP, unit: IVOL-SA } }
     frequency: monthly
     unit: volume index
@@ -98,7 +98,7 @@ indicators:
   - id: electricity_demand
     name: Electricity demand
     role: index
-    group: activity
+    group: industry_trade
     source: { type: ree, endpoint: demanda/evolucion }
     frequency: daily
     unit: GWh

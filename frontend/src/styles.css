@@ -14,7 +14,7 @@
   --axis: #c3cad2;
   --index: #257de0;
   --index-soft: rgba(37, 125, 224, 0.1);
-  --activity: #f47230;
+  --industry_trade: #f47230;
   --labour: #00b894;
   --consumer: #f2a600;
   --tourism_business: #ee7fac;
@@ -50,7 +50,7 @@
     --axis: #474d55;
     --index: #338ced;
     --index-soft: rgba(51, 140, 237, 0.16);
-    --activity: #e76624;
+    --industry_trade: #e76624;
     --labour: #00a888;
     --consumer: #d28e05;
     --tourism_business: #e24d8b;
@@ -286,8 +286,9 @@ select {
   margin-top: 10px;
   font-size: var(--step-1);
   color: var(--ink-2);
-  max-width: 48ch;
+  max-width: 60ch;
   line-height: 1.4;
+  text-wrap: pretty;
 }
 
 .facts {
@@ -299,25 +300,35 @@ select {
   border-left: 1px solid var(--hairline);
 }
 
+.facts > div + div {
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline);
+}
+
 .facts dt {
-  font-size: var(--step--1);
-  color: var(--ink-2);
+  font-size: var(--step-0);
+  font-weight: 650;
+  color: var(--ink);
 }
 
 .facts dd {
-  margin: 2px 0 0;
+  margin: 4px 0 0;
 }
 
 .facts .value {
-  font-size: var(--step-1);
-  font-weight: 650;
+  display: block;
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
 }
 
 .facts .note {
   display: block;
+  margin-top: 4px;
   font-size: var(--step--1);
   color: var(--ink-2);
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 /* ground recovered: one row per series on a shared 0-110 scale */
@@ -604,21 +615,34 @@ details.numbers summary {
 
 .multiples {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
 
-.multiple h4 {
-  margin: 0;
-  font-size: var(--step-0);
-  font-weight: 650;
+.multiple-head {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 12px;
 }
 
-.multiple h4 .num {
-  font-size: var(--step-1);
+.multiple-head h4 {
+  margin: 0;
+  font-size: var(--step-0);
+  font-weight: 650;
+}
+
+.multiple-head .big {
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.readout {
+  margin: 2px 0 8px;
+  min-height: 1.45em;
+  font-size: var(--step--1);
+  color: var(--ink-2);
 }
 
 /* ---------------- indicator table ---------------- */
@@ -895,6 +919,9 @@ details.numbers summary {
 }
 
 .assumptions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -903,10 +930,14 @@ details.numbers summary {
   line-height: 1.5;
 }
 
-.assumptions li + li {
-  margin-top: 10px;
-  padding-top: 10px;
+.assumptions li {
+  padding: 10px 0;
   border-top: 1px solid var(--grid);
+}
+
+.assumptions li:nth-child(-n + 2) {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .assumptions b {
@@ -914,8 +945,137 @@ details.numbers summary {
   font-weight: 650;
 }
 
-.sources-panel {
+.sources-panel,
+.pulse-panel {
   margin-top: 20px;
+}
+
+/* ---------------- pinned shock bar ---------------- */
+
+.shock-sentinel {
+  height: 1px;
+  margin-bottom: -1px;
+}
+
+.shock-bar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 0 var(--gutter);
+  background: var(--page);
+  border-bottom: 1px solid transparent;
+}
+
+.shock-bar.stuck {
+  border-bottom-color: var(--hairline);
+}
+
+/* once pinned, the dashboard name stands in for the label, keeping the bar to one row */
+.shock-bar.stuck .shock-picker legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.shock-bar .shock-picker {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0;
+}
+
+.shock-bar-title {
+  display: none;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.shock-bar.stuck .shock-bar-title {
+  display: inline;
+}
+
+h2[id],
+h3[id] {
+  scroll-margin-top: 84px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+/* ---------------- small text helpers ---------------- */
+
+.with-help {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.help-link {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 50%;
+  color: var(--ink-3);
+}
+
+.help-link:hover {
+  color: var(--index);
+}
+
+.panel .stat {
+  margin: 2px 0 0;
+  font-size: var(--step--1);
+  color: var(--ink-2);
+}
+
+.panel .stat .num {
+  margin-right: 4px;
+  font-size: var(--step-1);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.section > .lede-note {
+  margin: -12px 0 16px;
+  font-size: var(--step--1);
+  color: var(--ink-2);
+}
+
+.intro-lines {
+  max-width: 80ch;
+  margin-bottom: 16px;
+  color: var(--ink-2);
+}
+
+.intro-lines p {
+  margin: 0;
+}
+
+.intro-lines p + p {
+  margin-top: 2px;
+}
+
+.intro-lines b {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.intro-lines .hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: var(--step--1);
 }
 
 .sources {
@@ -974,6 +1134,36 @@ footer.colophon {
 }
 
 @media (max-width: 640px) {
+  .shock-bar .shock-picker {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .shock-bar .shock-picker legend {
+    float: none;
+    margin-bottom: 8px;
+  }
+
+  .shock-bar .pill,
+  .shock-bar .custom-month {
+    flex: none;
+  }
+
+  .shock-bar.stuck .shock-picker legend,
+  .shock-bar.stuck .shock-bar-title {
+    display: none;
+  }
+
+  .assumptions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .assumptions li:nth-child(2) {
+    padding-top: 10px;
+    border-top: 1px solid var(--grid);
+  }
+
   .hero h2 {
     font-size: var(--step-2);
   }

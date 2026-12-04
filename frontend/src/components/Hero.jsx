@@ -8,7 +8,7 @@ const pct = (value) => `${(Math.max(0, Math.min(value, SCALE_MAX)) / SCALE_MAX) 
  * Ground recovered: one row for the index and one per area, all on the same 0-110 scale.
  * Separate rows mean markers never collide, however close the scores are.
  */
-function GroundRecovered({ recovery }) {
+function GroundRecovered({ recovery, steady }) {
   const h = recovery.headline;
   const rows = [
     { id: "index", name: "Recovery Index", value: h.value, main: true },
@@ -25,7 +25,7 @@ function GroundRecovered({ recovery }) {
         <span className="guide" style={{ left: 0 }} />
         <span className="guide target" style={{ left: pct(100) }} />
         <span className="guide-label" style={{ left: 0 }}>
-          Worst point ({formatPeriod(h.worst_period)})
+          {steady ? "Lowest point" : "Worst point"} ({formatPeriod(h.worst_period)})
         </span>
         <span className="guide-label target" style={{ left: pct(100) }}>
           Pre-shock level
@@ -46,7 +46,7 @@ function GroundRecovered({ recovery }) {
         </div>
       ))}
       <p className="ground-caption" aria-hidden="true">
-        0 = worst point ({formatPeriod(h.worst_period)}), dashed line = pre-shock level (100).
+        0 = {steady ? "lowest" : "worst"} point ({formatPeriod(h.worst_period)}), dashed line = pre-shock level (100).
       </p>
     </div>
   );
@@ -75,8 +75,8 @@ function keepTogether(text, phrase) {
   );
 }
 
-export function Hero({ recovery }) {
-  const text = headline(recovery);
+export function Hero({ recovery, context }) {
+  const text = headline(recovery, context);
   const h = recovery.headline;
   const m = h?.momentum;
   const v = recovery.validation;
@@ -86,7 +86,7 @@ export function Hero({ recovery }) {
       <div>
         <h2 id="headline">{keepTogether(text.title, recovery.window?.label)}</h2>
         {text.detail && <p className="detail">{text.detail}</p>}
-        {h && <GroundRecovered recovery={recovery} />}
+        {h && <GroundRecovered recovery={recovery} steady={text.steady} />}
       </div>
       {h && (
         <dl className="facts">
@@ -95,7 +95,7 @@ export function Hero({ recovery }) {
             <dd>
               <span className="value num">{h.value.toFixed(1)}</span>
               <span className="note">
-                From {h.indicators_used} of {h.indicators_total} hard-data indicators
+                From {h.indicators_used} of {h.indicators_total} hard-data indicators. 100 means back to the pre-shock level.
               </span>
             </dd>
           </div>
@@ -113,16 +113,22 @@ export function Hero({ recovery }) {
               <dt>Sentiment signal, {formatPeriod(s.period)}</dt>
               <dd>
                 <span className="value num">{Math.round(s.value)}</span>
-                <span className="note">Business and consumer surveys. Shown apart because they rebound before hard data.</span>
+                <span className="note">
+                  Employers' hiring plans and consumer confidence, scored the same way as the index. Surveys show how people
+                  feel and often turn before hard data, so they are kept apart as an early signal rather than mixed in.
+                </span>
               </dd>
             </div>
           )}
-          {v && (
+          {v?.gdp_change !== null && v?.gdp_change !== undefined && (
             <div>
-              <dt>Check against official GDP</dt>
+              <dt>Real GDP, {formatPeriod(v.gdp_period)}</dt>
               <dd>
-                <span className="value num">{v.correlation === null ? "n/a" : v.correlation.toFixed(2)}</span>
-                <span className="note">{v.note}</span>
+                <span className="value num">{signed(v.gdp_change)}%</span>
+                <span className="note">
+                  Against its pre-shock level.
+                  {v.correlation !== null ? ` Moves with the index: correlation ${v.correlation.toFixed(2)}.` : ""}
+                </span>
               </dd>
             </div>
           )}
