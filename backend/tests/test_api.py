@@ -162,6 +162,13 @@ def test_compare_endpoint(client):
     assert keys == ["covid_2020", "energy_2022", "euro_2012", "gfc_2008"]
     energy = body["shocks"][1]
     assert not energy["steady"] and energy["after_5y"] is None  # not five years of data yet
+    agreement = {sh["key"]: sh["gdp_agreement"] for sh in body["shocks"]}
+    assert agreement == {
+        "covid_2020": "Strong",
+        "energy_2022": "GDP never fell",
+        "euro_2012": "Moderate",
+        "gfc_2008": "Weak",
+    }
     with_custom = client.get("/api/compare", params={"custom": "2025-04"}).json()["shocks"]
     assert with_custom[-1]["key"] == "custom" and not with_custom[-1]["preset"]
     assert client.get("/api/compare", params={"custom": "1990-01"}).status_code == 422

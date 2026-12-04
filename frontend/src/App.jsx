@@ -101,6 +101,8 @@ function Body({ recovery, context, pulse, status, compare, sensitivity, query })
         sensitivity={sensitivity}
         groupNames={Object.fromEntries(r.groups.map((g) => [g.id, g.name]))}
         status={status}
+        compare={compare}
+        selectedKey={r.window.key}
       />
     </main>
   );

@@ -246,6 +246,8 @@ class ShockPathOut(BaseModel):
         "it never fell below)"
     )
     gdp_fell_below: bool
+    gdp_correlation: float | None = Field(description="The GDP check's correlation")
+    gdp_agreement: str = Field(description="Strong, Moderate, Weak, or why there is no match")
 
 
 class CompareOut(BaseModel):

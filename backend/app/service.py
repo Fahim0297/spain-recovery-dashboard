@@ -50,6 +50,24 @@ def _num(value) -> float | None:
     return None if value is None or pd.isna(value) or not np.isfinite(value) else float(value)
 
 
+def _strength(correlation: float) -> str:
+    """How well the index and GDP agree: the wording used by the GDP check."""
+    return "strong" if correlation >= 0.8 else "moderate" if correlation >= 0.5 else "weak"
+
+
+def _agreement(v) -> str:
+    """One or two words for the GDP check of a shock, for the comparison across shocks."""
+    if v is None:
+        return "No GDP data"
+    if not v.gdp_fell:
+        return "GDP never fell"
+    if v.quarters < 4:
+        return "Too early to tell"
+    if v.correlation is None:
+        return "GDP fell later"
+    return _strength(v.correlation).capitalize()
+
+
 def _points(series: pd.Series) -> list[schemas.Point]:
     return [schemas.Point(period=_fmt(p), value=_num(v)) for p, v in series.items()]
 
@@ -108,7 +126,8 @@ class DashboardService:
         return schemas.CompareOut(shocks=[self._shock_path(w) for w in windows])
 
     def _shock_path(self, window: Window) -> schemas.ShockPathOut:
-        p = shock_path(self._result(window))
+        result = self._result(window)
+        p = shock_path(result)
         return schemas.ShockPathOut(
             key=window.key,
             label=window.label,
@@ -125,6 +144,8 @@ class DashboardService:
             latest_period=_fmt(window.shock + int(p.path.index[-1])) if len(p.path) else None,
             gdp_quarters_back=p.gdp_quarters_back,
             gdp_fell_below=p.gdp_fell_below,
+            gdp_correlation=_num(result.validation.correlation) if result.validation else None,
+            gdp_agreement=_agreement(result.validation),
         )
 
     def sensitivity(self, window: Window) -> schemas.SensitivityOut:
@@ -372,9 +393,7 @@ class DashboardService:
                 "later, so the two cannot be checked against each other."
             )
         else:
-            strength = (
-                "strong" if v.correlation >= 0.8 else "moderate" if v.correlation >= 0.5 else "weak"
-            )
+            strength = _strength(v.correlation)
             note = (
                 f"{strength.capitalize()} agreement with GDP scored the same way, over the "
                 f"first {v.quarters} quarters after the shock."

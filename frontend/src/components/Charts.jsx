@@ -18,7 +18,7 @@ import { ChartTooltip, HelpLink, NO_ANIMATION, axisProps, yearTicks } from "./co
 
 const SCORE_TICKS = [0, 25, 50, 75, 100];
 const fmtScore = (v) => v.toFixed(1);
-const MARK_LOW_BELOW = 60; // label the low point only when the index really fell
+const LABEL_BESIDE_BELOW = 25; // a low under this sits near the axis: label beside it, not below
 
 /** Label at the right end of a line: the latest value, in text colour (never the data colour). */
 function EndLabel({ x, y, index, count, value, color }) {
@@ -55,9 +55,19 @@ export function IndexChart({ recovery }) {
           <Area dataKey="index" stroke="none" fill={c["index-soft"]} {...NO_ANIMATION} />
           <Line dataKey="index" stroke={c.index} strokeWidth={2.5} dot={false} activeDot={{ r: 5, stroke: c.surface, strokeWidth: 2 }}
             label={(props) => <EndLabel {...props} count={data.length} color={c.ink} />} {...NO_ANIMATION} />
-          {h.worst_value < MARK_LOW_BELOW && (
+          {!h.steady && (
             <ReferenceDot x={h.worst_period} y={h.worst_value} r={4} fill={c.index} stroke={c.surface} strokeWidth={2}
-              label={{ value: `Lowest: ${Math.round(h.worst_value)} (${formatPeriod(h.worst_period)})`, position: "right", fill: c["ink-2"], fontSize: 12, dx: 4 }} />
+              label={({ viewBox }) => (
+                // Beside the point when it sits near the bottom; otherwise just below it, clear of the line
+                <text
+                  x={viewBox.x + viewBox.width / 2 + 9}
+                  y={viewBox.y + viewBox.height / 2 + (h.worst_value < LABEL_BESIDE_BELOW ? 4 : 18)}
+                  fill={c["ink-2"]}
+                  fontSize={12}
+                >
+                  Lowest: {Math.round(h.worst_value)} ({formatPeriod(h.worst_period)})
+                </text>
+              )} />
           )}
         </ComposedChart>
       </ResponsiveContainer>

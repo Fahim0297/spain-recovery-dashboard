@@ -141,10 +141,10 @@ function WeightTest({ sensitivity, groupNames }) {
     <section className="panel weights-panel" aria-labelledby="weights-title">
       <div className="panel-head">
         <h3 id="weights-title">Do the weights matter?</h3>
-        <p className="lede">{summary.join(" ")}</p>
       </div>
       <div className="weights-body">
         <div>
+          <p className="lede" style={{ marginBottom: 12 }}>{summary.join(" ")}</p>
           <div className="legend" style={{ marginBottom: 4 }}>
             <span><span className="line-key" style={{ color: c.index }} />Equal weights</span>
             <span><span className="key" style={{ background: c["index-soft"], outline: `1px solid ${c.axis}` }} />Range across all {s.weightings} weightings</span>
@@ -195,7 +195,36 @@ function WeightTest({ sensitivity, groupNames }) {
   );
 }
 
-export function Method({ validation, sensitivity, groupNames, status }) {
+/** The GDP check for every preset shock, so one good match is not mistaken for the rule. */
+function GdpAcrossShocks({ compare, selectedKey }) {
+  const presets = (compare?.shocks || []).filter((s) => s.preset);
+  if (!presets.length) return null;
+  return (
+    <div className="gdp-across">
+      <h4>Across the preset shocks</h4>
+      <table className="weights-table">
+        <thead>
+          <tr>
+            <th scope="col">Shock</th>
+            <th scope="col">Match with GDP</th>
+            <th scope="col">Agreement</th>
+          </tr>
+        </thead>
+        <tbody>
+          {presets.map((s) => (
+            <tr key={s.key} className={s.key === selectedKey ? "selected" : ""}>
+              <th scope="row">{s.label}</th>
+              <td className="num">{formatCorrelation(s.gdp_correlation)}</td>
+              <td className="agreement">{s.gdp_agreement}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Method({ validation, sensitivity, groupNames, status, compare, selectedKey }) {
   const v = validation;
   return (
     <section className="section" aria-labelledby="method-title">
@@ -233,6 +262,7 @@ export function Method({ validation, sensitivity, groupNames, status }) {
             </p>
           </div>
           {v && v.gdp.length > 1 && <ValidationChart validation={v} />}
+          <GdpAcrossShocks compare={compare} selectedKey={selectedKey} />
         </section>
         <section className="panel" aria-labelledby="assumptions-title">
           <div className="panel-head">

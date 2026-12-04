@@ -145,7 +145,7 @@ test("weight test summary", () => {
   const covid = weightSummary({ ...base, latest_low: 102.3, latest_high: 108.1, latest_equal: 105.2, schemes: [scheme("equal", 0.991), scheme("best_fit", 0.991)] });
   assert.equal(covid[0], "Across all 231 weightings with each category between 10% and 40%, the index for Oct 2026 ranges from 102 to 108 (equal weights: 105).");
   assert.equal(covid[1], "Every one of them puts Spain at or above its pre-shock level.");
-  assert.match(covid[2], /barely improve the match \(0\.99 to 0\.99\)/);
+  assert.equal(covid[2], "Weights tuned to track GDP barely improve the match, so equal weights stay.");
   const euro = weightSummary({ ...base, latest_low: 108.9, latest_high: 109.7, latest_equal: 109.3, schemes: [scheme("equal", 0.921), scheme("best_fit", 0.963, { industry_trade: 0, labour: 0.9, consumer: 0.1 })] }, { labour: "Labour market" });
   assert.match(euro[2], /from 0\.92 to 0\.96, but only by putting 90% on Labour market/);
   const gfc = weightSummary({ ...base, latest_low: 82.4, latest_high: 95.1, latest_equal: 88.8, schemes: [scheme("equal", -0.015), scheme("best_fit", 0.053)] });

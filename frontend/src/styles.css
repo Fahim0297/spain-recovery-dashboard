@@ -1421,3 +1421,22 @@ footer.colophon {
   }
 }
 
+
+/* GDP check across the preset shocks, under the GDP chart */
+
+.gdp-across {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--grid);
+}
+
+.gdp-across h4 {
+  margin: 0 0 4px;
+  font-size: var(--step-0);
+  font-weight: 650;
+}
+
+.gdp-across .agreement {
+  text-align: right;
+  color: var(--ink-2);
+}

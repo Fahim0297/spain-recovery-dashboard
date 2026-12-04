@@ -177,7 +177,7 @@ export function weightSummary(s, groupNames = {}) {
   } else if (best.correlation < WEAK_MATCH) {
     sentences.push(`No weighting tracks GDP for this shock (best ${fixed2(best.correlation)}), so the weak match comes from the method, not the weights.`);
   } else if (best.correlation - equal.correlation < FIT_GAIN_WORTH_NOTING) {
-    sentences.push(`Weights tuned to track GDP barely improve the match (${fixed2(equal.correlation)} to ${fixed2(best.correlation)}), so equal weights stay.`);
+    sentences.push("Weights tuned to track GDP barely improve the match, so equal weights stay.");
   } else {
     const [category, weight] = Object.entries(best.weights).reduce((a, b) => (b[1] > a[1] ? b : a));
     sentences.push(
