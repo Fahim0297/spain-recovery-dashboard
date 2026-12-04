@@ -22,7 +22,8 @@ make setup   # create the Python environment and install all dependencies
 make run     # build the dashboard and serve it on http://localhost:8000
 ```
 
-The API's interactive docs are at http://localhost:8000/docs. The app works offline from a bundled
+If `python3` on your machine is older than 3.11, point `make` at a newer one, for example
+`make setup PYTHON=python3.12`. The API's interactive docs are at http://localhost:8000/docs. The app works offline from a bundled
 data snapshot and fetches fresh data from every source five seconds after it starts.
 
 | Command | What it does |
