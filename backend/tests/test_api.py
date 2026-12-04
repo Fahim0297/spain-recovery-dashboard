@@ -71,6 +71,16 @@ def test_headline_counts_real_falls(client):
     assert quiet["steady"] is True
 
 
+def test_gdp_note_explains_a_weak_match(client):
+    covid = client.get("/api/recovery").json()["validation"]
+    assert covid["strength"] == "strong" and "correlation 0.99" in covid["note"]
+    # 2008: GDP fell, flattened, then fell again within the 16 quarters compared
+    gfc = client.get("/api/recovery", params={"shock": "gfc_2008"}).json()["validation"]
+    assert gfc["strength"] == "weak"
+    assert "barely started to recover" in gfc["note"] and "never rose above 10" in gfc["note"]
+    assert "index climbed to 43" in gfc["note"]
+
+
 def test_custom_shock(client):
     body = client.get("/api/recovery", params={"custom": "2024-10"}).json()
     assert body["window"]["key"] == "custom" and body["window"]["baseline_end"] == "2024-09"

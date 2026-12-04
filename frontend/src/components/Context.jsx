@@ -5,6 +5,7 @@ import {
   ComposedChart,
   Line,
   LineChart,
+  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
@@ -86,16 +87,23 @@ export function WatchList({ context, pulse }) {
   );
 }
 
+const COMPARED_OPACITY = 0.12;
+
 /** The index (averaged per quarter) against GDP scored the same way. */
 function ValidationChart({ validation }) {
   const c = useChartColors();
   const gdp = Object.fromEntries(validation.gdp.map((p) => [p.period, p.value]));
   const data = validation.index.map((p) => ({ period: p.period, index: p.value, gdp: gdp[p.period] ?? null }));
+  // the quarters behind the correlation, shaded only when a comparison was made
+  const compared = validation.correlation !== null ? data.slice(0, validation.quarters) : [];
   return (
     <>
       <div className="legend" style={{ marginBottom: 4 }}>
         <span><span className="line-key" style={{ color: c.index }} />Recovery Index, quarterly average</span>
         <span><span className="line-key" style={{ color: c.ink }} />Real GDP, scored the same way</span>
+        {compared.length > 1 && (
+          <span><span className="key" style={{ background: `color-mix(in srgb, ${c["ink-3"]} ${COMPARED_OPACITY * 100}%, transparent)`, outline: `1px solid ${c.axis}`, borderRadius: 2 }} />Quarters compared</span>
+        )}
       </div>
       <div className="gdp-chart">
       <ResponsiveContainer width="100%" height="100%">
@@ -103,6 +111,10 @@ function ValidationChart({ validation }) {
           <CartesianGrid stroke={c.grid} vertical={false} />
           <XAxis dataKey="period" ticks={data.map((d) => d.period).filter((p) => p.endsWith("Q1"))} tickFormatter={(p) => p.slice(0, 4)} {...axisProps(c)} />
           <YAxis domain={[0, 110]} ticks={[0, 25, 50, 75, 100]} {...axisProps(c)} axisLine={false} />
+          {compared.length > 1 && (
+            <ReferenceArea x1={compared[0].period} x2={compared.at(-1).period} y1={0} y2={110}
+              fill={c["ink-3"]} fillOpacity={COMPARED_OPACITY} stroke="none" ifOverflow="hidden" />
+          )}
           <ReferenceLine y={100} stroke={c.axis} />
           <Tooltip cursor={{ stroke: c.axis }} content={<ChartTooltip labelFormatter={formatPeriod} rows={[
             { name: "Recovery Index", color: c.index, get: (d) => d.index, format: (v) => v.toFixed(1) },
@@ -230,7 +242,6 @@ export function Method({ validation, sensitivity, groupNames, status }) {
             <h3 id="gdp-title">Checked against official GDP</h3>
             <p className="lede">
               {v?.note || "GDP is not available for this shock yet."}
-              {v?.correlation !== null && v?.correlation !== undefined && ` Correlation: ${v.correlation.toFixed(2)}.`}
             </p>
           </div>
           {v && v.gdp.length > 1 && <ValidationChart validation={v} />}

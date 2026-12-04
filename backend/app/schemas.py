@@ -104,6 +104,7 @@ class SignalOut(BaseModel):
 
 class ValidationOut(BaseModel):
     correlation: float | None
+    strength: str | None = Field(description="strong, moderate or weak; None without a correlation")
     quarters: int
     gdp: list[Point]
     index: list[Point]

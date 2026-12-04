@@ -6,6 +6,7 @@ fast. Only one refresh runs at a time.
 
 from __future__ import annotations
 
+import math
 import os
 import re
 import threading
@@ -34,6 +35,7 @@ from app.store import DEFAULT_DB, Store
 GRACE_DAYS = 10  # allowance after the expected release date before data counts as late
 EARLIEST_CUSTOM_SHOCK = pd.Period("2003-01", "M")  # needs 3 calm years of history first
 MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+BARELY_RECOVERED = 25  # GDP score below this after its low: less than a quarter of the ground back
 
 
 class InvalidShock(ValueError):
@@ -66,6 +68,19 @@ def _agreement(v) -> str:
     if v.correlation is None:
         return "GDP fell later"
     return _strength(v.correlation).capitalize()
+
+
+def _weak_match_reason(compared: pd.DataFrame) -> str:
+    """Why the index and GDP disagree, from the quarters compared."""
+    gdp, index = compared["gdp"], compared["index"]
+    gdp_best = gdp[gdp.idxmin() :].max()  # best GDP score after its low
+    if gdp_best < BARELY_RECOVERED:
+        index_best = index[index.idxmin() :].max()
+        return (
+            "GDP had barely started to recover in that time: after its low, its score never "
+            f"rose above {math.ceil(gdp_best)}, while the index climbed to {index_best:.0f}."
+        )
+    return "The index and GDP moved differently over these quarters."
 
 
 def _points(series: pd.Series) -> list[schemas.Point]:
@@ -408,20 +423,18 @@ class DashboardService:
                 "later, so the two cannot be checked against each other."
             )
         else:
-            strength = _strength(v.correlation)
+            corr = f"{v.correlation:.2f}".replace("-", "\u2212")
             note = (
-                f"{strength.capitalize()} agreement with GDP scored the same way, over the "
-                f"first {v.quarters} quarters after the shock."
+                f"{_strength(v.correlation).capitalize()} agreement with GDP scored the same way "
+                f"over the first {v.quarters} quarters after the shock (correlation {corr})."
             )
-            if strength == "weak":
-                note += (
-                    " The index and GDP told different stories, as in slow, double-dip "
-                    "crises such as 2008."
-                )
+            if _strength(v.correlation) == "weak":
+                note += " " + _weak_match_reason(v.compared)
         start = result.window.in_freq("Q").shock
         change = v.gdp_change.dropna()
         return schemas.ValidationOut(
             correlation=_num(v.correlation),
+            strength=None if v.correlation is None else _strength(v.correlation),
             quarters=v.quarters,
             note=note,
             gdp_fell=v.gdp_fell,

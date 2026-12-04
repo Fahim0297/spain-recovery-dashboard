@@ -296,6 +296,7 @@ class Validation:
     quarters: int
     gdp_change: pd.Series  # % against the pre-shock level, from the shock on
     gdp_fell: bool  # fell further than its normal swing, the same test as the indicators
+    compared: pd.DataFrame  # the quarters compared: columns "index" and "gdp"
 
 
 @dataclass
@@ -466,4 +467,5 @@ def _validate(
         quarters=len(both),
         gdp_change=change[change.index >= shock],
         gdp_fell=fell,
+        compared=both,
     )

@@ -1,6 +1,6 @@
 import { CircleAlert } from "lucide-react";
 
-import { formatPeriod, signed } from "../format.js";
+import { formatCorrelation, formatPeriod, signed } from "../format.js";
 import { earlyRead, headline, overlapNote } from "../insight.js";
 import { HelpLink } from "./common.jsx";
 
@@ -139,7 +139,7 @@ export function Hero({ recovery, context, shocks }) {
                 <span className="value num">{signed(v.gdp_change)}%</span>
                 <span className="note">
                   Against its pre-shock level.
-                  {v.correlation !== null ? ` Moves with the index: correlation ${v.correlation.toFixed(2)}.` : ""}
+                  {v.correlation !== null ? ` Match with the index: ${formatCorrelation(v.correlation)} (${v.strength}).` : ""}
                 </span>
               </dd>
             </div>
