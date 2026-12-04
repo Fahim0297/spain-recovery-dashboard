@@ -1,4 +1,3 @@
-import { CircleHelp } from "lucide-react";
 import {
   Area,
   CartesianGrid,
@@ -13,14 +12,13 @@ import {
   YAxis,
 } from "recharts";
 
-import { axisScale, axisValue, formatPeriod, signed } from "../format.js";
-import { useChartColors, useHoverPoint } from "../hooks.js";
-import { ChartTooltip, NO_ANIMATION, axisProps, yearTicks } from "./common.jsx";
+import { axisScale, axisValue, formatChange, formatPeriod, signed } from "../format.js";
+import { useChartColors } from "../hooks.js";
+import { ChartTooltip, HelpLink, NO_ANIMATION, axisProps, yearTicks } from "./common.jsx";
 
 const SCORE_TICKS = [0, 25, 50, 75, 100];
 const fmtScore = (v) => v.toFixed(1);
 const MARK_LOW_BELOW = 60; // label the low point only when the index really fell
-const NO_TOOLTIP_BOX = () => null; // keeps the hover line and dots, values go in the panel header
 
 /** Label at the right end of a line: the latest value, in text colour (never the data colour). */
 function EndLabel({ x, y, index, count, value, color }) {
@@ -29,15 +27,6 @@ function EndLabel({ x, y, index, count, value, color }) {
     <text x={x + 8} y={y} dy={4} fill={color} fontSize={13} fontWeight={700}>
       {Math.round(value)}
     </text>
-  );
-}
-
-/** Small round link to the method section, for anyone wondering what the index means. */
-export function HelpLink({ to, label }) {
-  return (
-    <a className="help-link" href={`#${to}`} aria-label={label} title={label}>
-      <CircleHelp size={18} aria-hidden="true" />
-    </a>
   );
 }
 
@@ -102,77 +91,83 @@ function NumbersTable({ data }) {
 }
 
 /**
- * Official GDP for the chosen shock, next to the index: GDP's own change against its pre-shock
- * level, and both scored the same way so they can be compared on one scale.
+ * The indicator hit hardest by the chosen shock, picked from the data: the one that moved
+ * furthest outside its normal range (see hardest_hit in the backend). Shows its change
+ * against the pre-shock level with the normal range shaded.
  */
-export function GdpPanel({ validation }) {
+export function HardestHitPanel({ hit, window }) {
   const c = useChartColors();
-  const v = validation;
-  const gdp = Object.fromEntries((v?.gdp || []).map((p) => [p.period, p.value]));
-  const data = (v?.index || []).map((p) => ({ period: p.period, index: p.value, gdp: gdp[p.period] ?? null }));
+  if (!hit) {
+    return (
+      <section className="panel" aria-labelledby="hit-title">
+        <h3 id="hit-title">Hit hardest</h3>
+        <p className="lede">Not enough data for this shock yet.</p>
+      </section>
+    );
+  }
+  const range = hit.normal_range;
+  const data = hit.series.map((p) => ({ period: p.period, change: p.value, band: range ? [-range, range] : null }));
+  const y = axisScale([...data.map((d) => d.change), range ?? 0, -(range ?? 0)], { includeZero: true });
+  const unit = hit.compare_as === "points" ? "" : "%";
+  const change = (v) => formatChange(v, hit.compare_as, hit.unit);
+  const times = hit.times_normal_range >= 10 ? Math.round(hit.times_normal_range) : hit.times_normal_range.toFixed(1);
+  let why;
+  if (!hit.left_normal_range) why = "No indicator left its normal range after this month; this one came closest.";
+  else if (hit.role === "risk") why = `The hard-data indicators stayed within their normal ranges; the shock showed here instead, at ${times} times its normal range.`;
+  else why = `Picked from the data: of all the indicators, this one moved furthest outside its normal range after the shock, ${times} times it at worst.`;
   return (
-    <section className="panel" aria-labelledby="gdp-title">
+    <section className="panel" aria-labelledby="hit-title">
       <div className="panel-head">
-        <h3 id="gdp-title">Official GDP since the shock</h3>
-        {v?.gdp_change !== null && v?.gdp_change !== undefined ? (
-          <p className="stat">
-            <span className="num">{signed(v.gdp_change)}%</span> against its pre-shock level ({formatPeriod(v.gdp_period)})
-          </p>
-        ) : null}
-        <p className="lede">
-          {v ? v.note : "GDP is not available for this shock."}
-          {v?.correlation !== null && v?.correlation !== undefined && ` Correlation: ${v.correlation.toFixed(2)}.`}
+        <h3 id="hit-title">{hit.left_normal_range ? "Hit hardest" : "Biggest move"}: {hit.name}</h3>
+        <p className="stat">
+          <span className="num">{change(hit.worst_change)}</span> at worst ({formatPeriod(hit.worst_period)}); now{" "}
+          {change(hit.latest_change)} against its pre-shock level ({formatPeriod(hit.latest_period)})
         </p>
+        <p className="lede">{why}</p>
       </div>
-      {data.length > 1 && (
-        <>
-          <div className="legend" style={{ marginBottom: 4 }}>
-            <span><span className="line-key" style={{ color: c.index }} />Recovery Index, quarterly average</span>
-            <span><span className="line-key" style={{ color: c.ink }} />Real GDP, scored the same way</span>
-          </div>
-          <ResponsiveContainer width="100%" height={226}>
-            <LineChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: -16 }}>
-              <CartesianGrid stroke={c.grid} vertical={false} />
-              <XAxis dataKey="period" ticks={data.map((d) => d.period).filter((p) => p.endsWith("Q1"))} tickFormatter={(p) => p.slice(0, 4)} {...axisProps(c)} />
-              <YAxis domain={[0, 110]} ticks={SCORE_TICKS} {...axisProps(c)} axisLine={false} />
-              <ReferenceLine y={100} stroke={c.axis} />
-              <Tooltip cursor={{ stroke: c.axis }} content={<ChartTooltip labelFormatter={formatPeriod} rows={[
-                { name: "Recovery Index", color: c.index, get: (d) => d.index, format: fmtScore },
-                { name: "Real GDP", color: c.ink, get: (d) => d.gdp, format: fmtScore },
-              ]} />} />
-              <Line dataKey="index" stroke={c.index} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
-              <Line dataKey="gdp" stroke={c.ink} strokeWidth={2} dot={{ r: 3, stroke: c.surface, strokeWidth: 1.5, fill: c.ink }} activeDot={{ r: 5, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
-            </LineChart>
-          </ResponsiveContainer>
-        </>
-      )}
+      <div className="legend" style={{ marginBottom: 4 }}>
+        <span><span className="line-key" style={{ color: c.index }} />Change against the pre-shock level</span>
+        {range ? <span><span className="key" style={{ background: c["index-soft"], outline: `1px solid ${c.axis}` }} />Normal range</span> : null}
+      </div>
+      <ResponsiveContainer width="100%" height={236}>
+        <ComposedChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: -10 }}>
+          <CartesianGrid stroke={c.grid} vertical={false} />
+          <XAxis dataKey="period" ticks={yearTicks(data.map((d) => d.period))} tickFormatter={(p) => p.slice(0, 4)} interval="preserveStartEnd" {...axisProps(c)} />
+          <YAxis domain={y.domain} ticks={y.ticks} tickFormatter={(v) => axisValue(v, unit)} width={48} {...axisProps(c)} axisLine={false} />
+          <Area dataKey="band" stroke="none" fill={c["index-soft"]} {...NO_ANIMATION} />
+          <ReferenceLine y={0} stroke={c["ink-3"]} />
+          <ReferenceLine x={window.shock} stroke={c.axis} strokeDasharray="3 3" label={{ value: "Shock", position: "insideTopRight", fill: c["ink-2"], fontSize: 12 }} />
+          <Tooltip cursor={{ stroke: c.axis }} content={<ChartTooltip rows={[
+            { name: hit.name, color: c.index, get: (d) => d.change, format: change },
+          ]} />} />
+          <Line dataKey="change" stroke={c.index} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
+          <ReferenceDot x={hit.worst_period} y={hit.worst_change} r={4} fill={c.index} stroke={c.surface} strokeWidth={2} />
+        </ComposedChart>
+      </ResponsiveContainer>
     </section>
   );
 }
 
-/** One chart per area of the economy, each against the index; hovered values show in the header. */
+/** One chart per area of the economy, each against the index. */
 function AreaPanel({ group, index, periods }) {
   const c = useChartColors();
   const data = group.series.map((p) => ({ period: p.period, group: p.value, index: index[p.period] }));
-  const [hover, handlers] = useHoverPoint(data);
-  const shown = hover || data.at(-1);
-  const value = (v) => (v === null || v === undefined ? "n/a" : Math.round(v));
   return (
     <div className="panel multiple">
       <div className="multiple-head">
         <h4>{group.name}</h4>
-        <span className="num big">{value(shown?.group)}</span>
+        <span className="num big">{group.latest === null ? "n/a" : Math.round(group.latest)}</span>
       </div>
-      <p className="readout">
-        {shown ? `${formatPeriod(shown.period)}. Recovery Index ${value(shown.index)}.` : "No data."}
-      </p>
-      <ResponsiveContainer width="100%" height={190}>
-        <LineChart data={data} margin={{ top: 10, right: 8, bottom: 0, left: -24 }} {...handlers}>
+      <ResponsiveContainer width="100%" height={200}>
+        <LineChart data={data} margin={{ top: 12, right: 8, bottom: 0, left: -24 }}>
           <CartesianGrid stroke={c.grid} vertical={false} />
           <XAxis dataKey="period" ticks={yearTicks(periods)} tickFormatter={(p) => p.slice(0, 4)} {...axisProps(c)} />
           <YAxis domain={[0, 110]} ticks={SCORE_TICKS} {...axisProps(c)} axisLine={false} />
           <ReferenceLine y={100} stroke={c.axis} />
-          <Tooltip cursor={{ stroke: c.axis }} content={NO_TOOLTIP_BOX} />
+          <Tooltip cursor={{ stroke: c.axis }} content={<ChartTooltip rows={[
+            { name: group.name, color: c[group.id], get: (d) => d.group, format: fmtScore },
+            { name: "Recovery Index", color: c["ink-3"], get: (d) => d.index, format: fmtScore },
+          ]} />} />
           <Line dataKey="index" stroke={c["ink-3"]} strokeWidth={1.5} dot={false} activeDot={{ r: 3, stroke: c.surface, strokeWidth: 2, fill: c["ink-3"] }} {...NO_ANIMATION} />
           <Line dataKey="group" stroke={c[group.id]} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
         </LineChart>
@@ -186,7 +181,7 @@ export function GroupPanels({ recovery }) {
   const periods = recovery.index.map((p) => p.period);
   return (
     <section className="section" aria-labelledby="areas-title">
-      <h2 id="areas-title">By area of the economy</h2>
+      <h2 id="areas-title">By area of economy</h2>
       <p className="lede">Each area counts for a quarter of the index. The grey line is the overall index, for comparison.</p>
       <div className="multiples">
         {recovery.groups.map((g) => <AreaPanel key={g.id} group={g} index={index} periods={periods} />)}
@@ -221,13 +216,16 @@ export function PulseChart({ pulse }) {
     <section className="panel pulse-panel" aria-labelledby="pulse-title">
       <div className="panel-head">
         <h3 id="pulse-title">Electricity pulse: the latest weeks</h3>
-        <p className="stat">
-          <span className="num">{signed(pulse.adjusted_change)}%</span> on a year earlier, adjusted for weather (28 days to {formatPeriod(pulse.latest_date)})
-        </p>
-        <p className="lede">
-          A live signal from daily grid data, updated before any monthly release. It always compares the last 28 days with
-          the same days a year earlier, so it does not change with the shock chosen above.
-        </p>
+        {pulse.adjusted_change !== null ? (
+          <p className="stat">
+            <span className="num">{signed(pulse.adjusted_change)}%</span> on a year earlier, adjusted for weather (28 days to {formatPeriod(pulse.latest_date)})
+          </p>
+        ) : pulse.raw_change !== null ? (
+          <p className="stat">
+            <span className="num">{signed(pulse.raw_change)}%</span> on a year earlier, before weather adjustment (28 days to {formatPeriod(pulse.latest_date)})
+          </p>
+        ) : null}
+        <p className="lede">Daily grid data against the same days a year earlier. It does not change with the shock chosen.</p>
       </div>
       <ResponsiveContainer width="100%" height={240}>
         <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 4, left: -18 }}>

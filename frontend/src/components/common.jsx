@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Clock, MinusCircle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, CircleHelp, Clock, MinusCircle } from "lucide-react";
 
 import { formatPeriod } from "../format.js";
 
@@ -58,5 +58,14 @@ export function Freshness({ freshness }) {
       <Icon size={15} aria-hidden="true" />
       {label}
     </span>
+  );
+}
+
+/** Small round link to the method section, for anyone wondering what the index means. */
+export function HelpLink({ to = "method-title", label = "How the Recovery Index works" }) {
+  return (
+    <a className="help-link" href={`#${to}`} aria-label={label} title={label}>
+      <CircleHelp size={18} aria-hidden="true" />
+    </a>
   );
 }

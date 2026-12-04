@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleHelp } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ChevronRight, CircleAlert } from "lucide-react";
 import { Fragment, useState } from "react";
 import {
   Area,
@@ -171,7 +171,7 @@ export function IndicatorTable({ recovery, query }) {
       <div className="intro-lines">
         <p><b>Score:</b> how much of its lost ground each indicator has won back. The tick marks 100, and blue bars are still under 90.</p>
         <p><b>Change:</b> where it stands against its pre-shock level.</p>
-        <p className="hint"><CircleHelp size={15} aria-hidden="true" />Open a row for its history and sources.</p>
+        <p className="hint"><CircleAlert size={15} aria-hidden="true" />Open a row for its history and sources.</p>
       </div>
       <div className="panel" style={{ paddingTop: 12 }}>
         <div className="table-tools">

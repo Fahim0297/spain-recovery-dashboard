@@ -109,6 +109,26 @@ class ValidationOut(BaseModel):
     gdp_period: str | None = Field(description="Quarter of the latest GDP figure")
 
 
+class HardestHitOut(BaseModel):
+    id: str
+    name: str
+    role: str
+    unit: str
+    compare_as: str
+    higher_is_better: bool
+    why: str
+    left_normal_range: bool = Field(
+        description="Moved further than its normal range; False means it is only the closest"
+    )
+    times_normal_range: float = Field(description="Worst move, in multiples of the normal range")
+    worst_period: str
+    worst_change: float | None = Field(description="Change against the pre-shock level at worst")
+    latest_period: str | None
+    latest_change: float | None
+    normal_range: float | None = Field(description="Half-width of the normal range")
+    series: list[Point] = Field(description="Change against the pre-shock level")
+
+
 class RecoveryOut(BaseModel):
     window: WindowOut
     headline: Headline | None
@@ -116,6 +136,7 @@ class RecoveryOut(BaseModel):
     groups: list[GroupOut]
     sentiment: SignalOut
     validation: ValidationOut | None
+    hardest_hit: HardestHitOut | None
     indicators: list[IndicatorSummary]
     weather_note: str
 
@@ -165,9 +186,13 @@ class PulsePoint(BaseModel):
 
 class PulseOut(BaseModel):
     window_days: int
-    latest_date: str | None
+    latest_date: str | None = Field(
+        description="Last day with a weather-adjusted figure (temperatures arrive a few days "
+        "after demand)"
+    )
     adjusted_change: float | None
     raw_change: float | None
+    demand_to: str | None = Field(description="Last day of demand data")
     note: str
     series: list[PulsePoint]
 

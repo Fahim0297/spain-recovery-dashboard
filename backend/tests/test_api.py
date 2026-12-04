@@ -113,6 +113,35 @@ def test_pulse_shape(client):
     assert body["window_days"] == 28 and "note" in body
 
 
+def test_pulse_headline_uses_last_day_with_weather(tmp_path):
+    """Temperatures arrive days after demand: the headline must not be a blank."""
+    from app.config import load_registry
+    from app.service import DashboardService
+    from app.store import Store
+
+    store = Store(tmp_path / "pulse.sqlite")
+    store.seed_from_snapshot()
+    temps = store.load("weather_temperature_daily")
+    store.save("weather_temperature_daily", temps.iloc[:-5], "daily", replace=True)  # 5 days behind
+    body = DashboardService(load_registry(), store).pulse()
+    assert body.adjusted_change is not None
+    assert body.latest_date < body.demand_to or body.latest_date == body.demand_to
+
+
+def test_hardest_hit_per_shock(client):
+    def hit(**params):
+        return client.get("/api/recovery", params=params).json()["hardest_hit"]
+
+    covid = hit()
+    assert covid["id"] == "retail_volume" and covid["worst_period"] == "2020-04"
+    assert covid["left_normal_range"] and covid["worst_change"] < -25
+    assert hit(shock="gfc_2008")["id"] == "unemployment_rate"
+    assert hit(shock="energy_2022")["id"] == "inflation"  # hard data held up: prices took it
+    assert hit(shock="euro_2012")["id"] == "retail_volume"  # not Covid, eight years later
+    assert hit(custom="2016-01")["worst_period"] == "2020-04"  # agrees with the headline's low
+    assert hit(custom="2025-04")["left_normal_range"] is False
+
+
 def test_pulse_maths():
     days = pd.date_range("2024-01-01", periods=420, freq="D")
     demand = pd.Series(100.0, index=days)

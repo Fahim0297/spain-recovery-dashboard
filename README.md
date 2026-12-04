@@ -1,4 +1,4 @@
-# Spain Economic Recovery Dashboard
+# Spain Economy Recovery Monitor
 
 A prototype dashboard that tracks how Spain's economy recovers after a shock. It pulls live data from
 public sources, combines seven hard-data indicators into a single **Recovery Index**, and shows a

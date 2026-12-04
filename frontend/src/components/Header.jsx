@@ -11,7 +11,7 @@ export function Header({ status, onRefresh, refreshing, message }) {
   return (
     <header className="masthead">
       <div className="brand">
-        <h1>Spain Recovery Monitor</h1>
+        <h1>Spain Economy Recovery Monitor</h1>
         <p>How much of the ground Spain lost in an economic shock has been won back, from live public data.</p>
       </div>
       <div className="data-status" aria-live="polite">
@@ -110,7 +110,7 @@ export function ShockBar(props) {
       <div ref={sentinel} className="shock-sentinel" aria-hidden="true" />
       <div className={`shock-bar${stuck ? " stuck" : ""}`}>
         <a className="shock-bar-title" href="#top" tabIndex={stuck ? 0 : -1} aria-hidden={!stuck}>
-          Spain Recovery Monitor
+          Spain Economy Recovery Monitor
         </a>
         <ShockPicker {...props} />
       </div>

@@ -227,10 +227,35 @@ class DashboardService:
                 series=_points(sent),
             ),
             validation=self._validation(result),
+            hardest_hit=self._hardest_hit(result),
             indicators=[
                 self._summary(i, result) for i in scored + self.registry.by_role("sentiment")
             ],
             weather_note=self._inputs().weather_note,
+        )
+
+    def _hardest_hit(self, result: RecoveryResult) -> schemas.HardestHitOut | None:
+        h = result.hardest_hit
+        if h is None:
+            return None
+        ind = h.indicator
+        change = h.change.dropna()
+        return schemas.HardestHitOut(
+            id=ind.id,
+            name=ind.name,
+            role=ind.role,
+            unit=ind.unit,
+            compare_as=ind.compare_as,
+            higher_is_better=ind.higher_is_better,
+            why=ind.why,
+            left_normal_range=h.severity > 1,
+            times_normal_range=round(h.severity, 1),
+            worst_period=_fmt(h.worst_period),
+            worst_change=_num(h.change.get(h.worst_period)),
+            latest_period=_fmt(change.index[-1]) if not change.empty else None,
+            latest_change=_num(change.iloc[-1]) if not change.empty else None,
+            normal_range=self._normal_range(ind, h.prepared),
+            series=_points(change),
         )
 
     @staticmethod
@@ -414,12 +439,17 @@ class DashboardService:
         )
         if frame.empty:
             note = "Collecting daily history: the pulse needs just over a year of daily data."
-        last = frame.iloc[-1] if len(frame) else None
+        # Temperatures arrive a few days after demand, so the headline figure is the last day
+        # with both; demand alone may run a few days further.
+        adjusted = frame["adjusted"].dropna() if len(frame) else frame
+        latest = adjusted.index[-1] if len(adjusted) else (frame.index[-1] if len(frame) else None)
+        last = frame.loc[latest] if latest is not None else None
         return schemas.PulseOut(
             window_days=WINDOW_DAYS,
-            latest_date=_fmt(frame.index[-1]) if last is not None else None,
+            latest_date=_fmt(latest) if latest is not None else None,
             adjusted_change=_num(last["adjusted"]) if last is not None else None,
             raw_change=_num(last["raw"]) if last is not None else None,
+            demand_to=_fmt(frame.index[-1]) if len(frame) else None,
             note=note,
             series=[
                 schemas.PulsePoint(

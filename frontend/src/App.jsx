@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import { GdpPanel, GroupPanels, IndexChart } from "./components/Charts.jsx";
+import { GroupPanels, HardestHitPanel, IndexChart } from "./components/Charts.jsx";
 import { Method, WatchList } from "./components/Context.jsx";
 import { Header, ShockBar } from "./components/Header.jsx";
 import { Hero } from "./components/Hero.jsx";
@@ -79,12 +79,12 @@ function Body({ recovery, context, pulse, status, query }) {
       <Hero recovery={r} context={context} />
       <div className="grid-2">
         <IndexChart recovery={r} />
-        <GdpPanel validation={r.validation} />
+        <HardestHitPanel hit={r.hardest_hit} window={r.window} />
       </div>
       <GroupPanels recovery={r} />
       <IndicatorTable recovery={r} query={query} />
       <WatchList context={context} pulse={pulse} />
-      <Method status={status} />
+      <Method validation={r.validation} status={status} />
     </main>
   );
 }

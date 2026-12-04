@@ -252,12 +252,24 @@ class Validation:
 
 
 @dataclass
+class HardestHit:
+    """The indicator that moved furthest outside its normal range after the shock."""
+
+    indicator: Indicator
+    prepared: Prepared
+    severity: float  # worst gap in units of the normal range (2 x normal swing); above 1 = real
+    worst_period: pd.Period
+    change: pd.Series  # against the pre-shock level, in display units, from the baseline on
+
+
+@dataclass
 class RecoveryResult:
     window: Window
     index: Combined
     sentiment: Combined
     indicators: dict[str, IndicatorResult]
     validation: Validation | None
+    hardest_hit: HardestHit | None = None
 
     def momentum(self, months: int = 3, threshold: float = 1.0) -> dict | None:
         """Pace (change over the last few months) and direction of the index."""
@@ -309,7 +321,72 @@ def compute(registry: Registry, data: dict[str, pd.Series], window: Window) -> R
     index = combined("index")
     sentiment = combined("sentiment")
     validation = _validate(registry, data, window, index.index)
-    return RecoveryResult(window, index, sentiment, results, validation)
+    hit = hardest_hit(registry, data, window, results, index.index)
+    return RecoveryResult(window, index, sentiment, results, validation, hit)
+
+
+HIT_WINDOW_MONTHS = 24  # the hardest hit is looked for in the two years after the shock
+
+
+def hardest_hit(
+    registry: Registry,
+    data: dict[str, pd.Series],
+    window: Window,
+    results: dict,
+    index: pd.Series | None = None,
+) -> HardestHit | None:
+    """Pick the indicator that moved furthest outside its normal range after the shock.
+
+    Each fall is measured in units of the indicator's own normal range, which makes a 3-point
+    rise in unemployment comparable with a 20% fall in hotel stays. Only the two years after
+    the shock count, so a later shock is not picked up, unless the index's own low came later
+    (a month chosen well before a shock), in which case the window stretches to cover it so
+    this agrees with the headline. The scored indicators come first;
+    the risks (inflation, bond spread) are picked only if no scored indicator really fell,
+    which is how a price shock such as 2022 shows. Chosen from the data, so it works for any
+    month, not just the presets.
+    """
+    floor = registry.index.floor_multiplier
+    months = HIT_WINDOW_MONTHS
+    if index is not None and not index.dropna().empty:
+        months = max(months, (index.idxmin() - window.shock).n + 3)
+
+    def measure(ind: Indicator) -> HardestHit | None:
+        seasonal = ind.seasonal in SEASONAL_SAME_MONTH
+        r = results.get(ind.id)
+        if r is not None:
+            if not r.available:
+                return None
+            prep = r.prepared
+        elif ind.id in data:
+            try:
+                prep = prepare(data[ind.id], seasonal, window)
+            except InsufficientData:
+                return None
+        else:
+            return None
+        if not prep.sigma > 0:
+            return None
+        shock = window.in_freq(prep.x.index.freqstr[0]).shock
+        gap = _gap(prep, ind.higher_is_better, shock).dropna()
+        gap = gap[gap.index < shock + months]
+        if gap.empty:
+            return None
+        severity = float(gap.max() / (floor * prep.sigma))
+        change = change_vs_baseline(prep, seasonal, ind.compare_as)
+        return HardestHit(ind, prep, severity, gap.idxmax(), change)
+
+    def biggest(role: str) -> HardestHit | None:
+        found = [h for ind in registry.by_role(role) if (h := measure(ind)) is not None]
+        return max(found, key=lambda h: h.severity, default=None)
+
+    scored = biggest("index")
+    if scored is not None and scored.severity > 1:
+        return scored
+    risk = biggest("risk")
+    if risk is not None and risk.severity > 1:
+        return risk
+    return scored  # nothing left its normal range: the closest any indicator came
 
 
 def _validate(

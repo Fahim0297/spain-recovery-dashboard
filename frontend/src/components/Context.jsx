@@ -1,3 +1,4 @@
+import { CircleAlert } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -12,7 +13,7 @@ import {
 import { axisScale, axisValue, formatChange, formatPeriod, formatValue } from "../format.js";
 import { useChartColors, useHoverPoint } from "../hooks.js";
 import { PulseChart } from "./Charts.jsx";
-import { Freshness, NO_ANIMATION, axisProps, yearTicks } from "./common.jsx";
+import { ChartTooltip, Freshness, NO_ANIMATION, axisProps, yearTicks } from "./common.jsx";
 
 const NOTES = {
   inflation: "Price shocks hurt confidence and real incomes even when output holds up, as in 2022.",
@@ -73,12 +74,41 @@ export function WatchList({ context, pulse }) {
     <section className="section" aria-labelledby="watch-title">
       <h2 id="watch-title">Also watched</h2>
       <p className="lede">Risks that could knock the recovery off course, more detail on tourism, and a live electricity signal.</p>
-      <p className="lede-note">None of these are scored in the index.</p>
+      <p className="lede-note"><CircleAlert size={15} aria-hidden="true" />None of these are scored in the index.</p>
       <div className="watch">
         {[...risks, ...tourism].map((item) => <WatchItem key={item.id} item={item} />)}
       </div>
       <PulseChart pulse={pulse} />
     </section>
+  );
+}
+
+/** The index (averaged per quarter) against GDP scored the same way. */
+function ValidationChart({ validation }) {
+  const c = useChartColors();
+  const gdp = Object.fromEntries(validation.gdp.map((p) => [p.period, p.value]));
+  const data = validation.index.map((p) => ({ period: p.period, index: p.value, gdp: gdp[p.period] ?? null }));
+  return (
+    <>
+      <div className="legend" style={{ marginBottom: 4 }}>
+        <span><span className="line-key" style={{ color: c.index }} />Recovery Index, quarterly average</span>
+        <span><span className="line-key" style={{ color: c.ink }} />Real GDP, scored the same way</span>
+      </div>
+      <ResponsiveContainer width="100%" height={220}>
+        <LineChart data={data} margin={{ top: 10, right: 12, bottom: 0, left: -16 }}>
+          <CartesianGrid stroke={c.grid} vertical={false} />
+          <XAxis dataKey="period" ticks={data.map((d) => d.period).filter((p) => p.endsWith("Q1"))} tickFormatter={(p) => p.slice(0, 4)} {...axisProps(c)} />
+          <YAxis domain={[0, 110]} ticks={[0, 25, 50, 75, 100]} {...axisProps(c)} axisLine={false} />
+          <ReferenceLine y={100} stroke={c.axis} />
+          <Tooltip cursor={{ stroke: c.axis }} content={<ChartTooltip labelFormatter={formatPeriod} rows={[
+            { name: "Recovery Index", color: c.index, get: (d) => d.index, format: (v) => v.toFixed(1) },
+            { name: "Real GDP", color: c.ink, get: (d) => d.gdp, format: (v) => v.toFixed(1) },
+          ]} />} />
+          <Line dataKey="index" stroke={c.index} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
+          <Line dataKey="gdp" stroke={c.ink} strokeWidth={2} dot={{ r: 3, stroke: c.surface, strokeWidth: 1.5, fill: c.ink }} activeDot={{ r: 5, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
+        </LineChart>
+      </ResponsiveContainer>
+    </>
   );
 }
 
@@ -91,7 +121,8 @@ const ASSUMPTIONS = [
   ["No real fall.", "If no indicator fell further than its normal swing after the chosen month, the headline says so instead of describing a recovery."],
 ];
 
-export function Method({ status }) {
+export function Method({ validation, status }) {
+  const v = validation;
   return (
     <section className="section" aria-labelledby="method-title">
       <h2 id="method-title">How the Recovery Index works</h2>
@@ -118,16 +149,28 @@ export function Method({ status }) {
         Score = 100 × (1 − gap now ÷ worst gap since the shock). A fall smaller than twice the normal swing is treated as noise,
         scores are capped at 110, and indicators where lower is better (unemployment) are flipped.
       </p>
-      <section className="panel method-panels" aria-labelledby="assumptions-title">
-        <div className="panel-head">
-          <h3 id="assumptions-title">Assumptions and limits</h3>
-        </div>
-        <ul className="assumptions">
-          {ASSUMPTIONS.map(([lead, text]) => (
-            <li key={lead}><b>{lead}</b> {text}</li>
-          ))}
-        </ul>
-      </section>
+      <div className="grid-2 method-panels">
+        <section className="panel" aria-labelledby="gdp-title">
+          <div className="panel-head">
+            <h3 id="gdp-title">Checked against official GDP</h3>
+            <p className="lede">
+              {v?.note || "GDP is not available for this shock yet."}
+              {v?.correlation !== null && v?.correlation !== undefined && ` Correlation: ${v.correlation.toFixed(2)}.`}
+            </p>
+          </div>
+          {v && v.gdp.length > 1 && <ValidationChart validation={v} />}
+        </section>
+        <section className="panel" aria-labelledby="assumptions-title">
+          <div className="panel-head">
+            <h3 id="assumptions-title">Assumptions and limits</h3>
+          </div>
+          <ul className="assumptions">
+            {ASSUMPTIONS.map(([lead, text]) => (
+              <li key={lead}><b>{lead}</b> {text}</li>
+            ))}
+          </ul>
+        </section>
+      </div>
       <section className="panel sources-panel" aria-labelledby="sources-title">
         <div className="panel-head">
           <h3 id="sources-title">Sources and freshness</h3>
