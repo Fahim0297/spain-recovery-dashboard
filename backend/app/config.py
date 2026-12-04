@@ -89,6 +89,24 @@ class IndexSettings(BaseModel):
     validation_quarters: int = Field(default=16, ge=4)
 
 
+class SensitivitySettings(BaseModel):
+    """Range of area weights tried in the weight test."""
+
+    min_weight: float = Field(default=0.10, ge=0, lt=1)
+    max_weight: float = Field(default=0.40, gt=0, le=1)
+    step: float = Field(default=0.05, gt=0, le=0.5)
+
+    @model_validator(mode="after")
+    def sensible(self) -> SensitivitySettings:
+        if self.min_weight >= self.max_weight:
+            raise ValueError("min_weight must be below max_weight")
+        for name in ("min_weight", "max_weight"):
+            units = getattr(self, name) / self.step
+            if abs(units - round(units)) > 1e-9:
+                raise ValueError(f"{name} must be a multiple of step")
+        return self
+
+
 class ShockPreset(BaseModel):
     label: str
     shock: str  # "YYYY-MM"
@@ -131,6 +149,7 @@ class Registry(BaseModel):
     country: Country
     groups: dict[str, Group]
     index: IndexSettings
+    sensitivity: SensitivitySettings = SensitivitySettings()
     shocks: dict[str, ShockPreset]
     weather: WeatherSettings
     indicators: list[Indicator]

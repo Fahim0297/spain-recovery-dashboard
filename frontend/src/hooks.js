@@ -25,6 +25,7 @@ export function useApi(url) {
 const COLOR_TOKENS = [
   "ink", "ink-2", "ink-3", "grid", "axis", "hairline", "surface", "page", "index", "index-soft",
   "industry_trade", "labour", "consumer", "tourism_business", "above", "below",
+  "shock-1", "shock-2", "shock-3",
 ];
 
 function readColors() {
@@ -59,4 +60,18 @@ export function useHoverPoint(data) {
     onMouseLeave: () => setIndex(null),
   };
   return [point, handlers];
+}
+
+/** True while a media query matches, e.g. useMediaQuery("(max-width: 640px)"). */
+export function useMediaQuery(query) {
+  const get = () => typeof window !== "undefined" && window.matchMedia(query).matches;
+  const [matches, setMatches] = useState(get);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const update = () => setMatches(list.matches);
+    update();
+    list.addEventListener("change", update);
+    return () => list.removeEventListener("change", update);
+  }, [query]);
+  return matches;
 }

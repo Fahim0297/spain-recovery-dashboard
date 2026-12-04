@@ -59,3 +59,15 @@ def test_unknown_source_type_rejected(raw):
     bad["indicators"][0]["source"] = {"type": "made_up"}
     with pytest.raises(ValidationError):
         parse_registry(bad)
+
+
+def test_weight_test_settings_are_checked():
+    from pydantic import ValidationError
+
+    from app.config import SensitivitySettings
+
+    assert SensitivitySettings().min_weight == 0.10
+    with pytest.raises(ValidationError):
+        SensitivitySettings(min_weight=0.4, max_weight=0.1)
+    with pytest.raises(ValidationError):
+        SensitivitySettings(min_weight=0.12, max_weight=0.4, step=0.05)  # not a whole step

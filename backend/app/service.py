@@ -21,6 +21,7 @@ from app.inputs import Inputs, load_inputs
 from app.pulse import WINDOW_DAYS, electricity_pulse
 from app.recovery import SEASONAL_SAME_MONTH, RecoveryResult, Window, compute, resolve_window
 from app.refresh import Outcome, refresh_all
+from app.robustness import shock_path, weight_sensitivity
 from app.store import DEFAULT_DB, Store
 
 GRACE_DAYS = 10  # allowance after the expected release date before data counts as late
@@ -89,6 +90,83 @@ class DashboardService:
         if shock and shock not in self.registry.shocks:
             raise KeyError(shock)
         return resolve_window(self.registry, shock)
+
+    # ------------------------------------------------------------ robustness
+
+    def compare(self, extra: Window | None = None) -> schemas.CompareOut:
+        """Every preset shock (plus a chosen month, if any), lined up by months since the shock."""
+        windows = [self.window(shock=key) for key in self.registry.shocks]
+        if extra is not None and extra.key == "custom":
+            windows.append(extra)
+        return schemas.CompareOut(shocks=[self._shock_path(w) for w in windows])
+
+    def _shock_path(self, window: Window) -> schemas.ShockPathOut:
+        p = shock_path(self._result(window))
+        return schemas.ShockPathOut(
+            key=window.key,
+            label=window.label,
+            shock=_fmt(window.shock),
+            preset=window.key != "custom",
+            steady=p.indicators_fell == 0,
+            indicators_fell=p.indicators_fell,
+            indicators_scored=p.indicators_scored,
+            path=[schemas.MonthPoint(month=int(m), value=_num(v)) for m, v in p.path.items()],
+            after_1y=_num(p.readings[12]),
+            after_2y=_num(p.readings[24]),
+            after_5y=_num(p.readings[60]),
+            latest=_num(p.path.iloc[-1]) if len(p.path) else None,
+            latest_period=_fmt(window.shock + int(p.path.index[-1])) if len(p.path) else None,
+            gdp_quarters_back=p.gdp_quarters_back,
+            gdp_fell_below=p.gdp_fell_below,
+        )
+
+    def sensitivity(self, window: Window) -> schemas.SensitivityOut:
+        """The index recomputed under other area weights, for the chosen shock."""
+        s = self.registry.sensitivity
+        result = weight_sensitivity(self._result(window), self.registry)
+        empty = schemas.SensitivityOut(
+            weightings=0,
+            min_weight=s.min_weight,
+            max_weight=s.max_weight,
+            step=s.step,
+            latest_period=None,
+            latest_low=None,
+            latest_high=None,
+            latest_equal=None,
+            band=[],
+            schemes=[],
+        )
+        if result is None or result.equal.empty:
+            return empty
+        return schemas.SensitivityOut(
+            weightings=result.weightings,
+            min_weight=s.min_weight,
+            max_weight=s.max_weight,
+            step=s.step,
+            latest_period=_fmt(result.equal.index[-1]),
+            latest_low=_num(result.low.iloc[-1]),
+            latest_high=_num(result.high.iloc[-1]),
+            latest_equal=_num(result.equal.iloc[-1]),
+            band=[
+                schemas.BandPoint(
+                    period=_fmt(p),
+                    low=float(result.low[p]),
+                    high=float(result.high[p]),
+                    equal=float(result.equal[p]),
+                )
+                for p in result.equal.index
+            ],
+            schemes=[
+                schemas.WeightSchemeOut(
+                    label=sc.label,
+                    kind=sc.kind,
+                    weights=sc.weights,
+                    latest=_num(sc.index.iloc[-1]),
+                    correlation=_num(sc.correlation),
+                )
+                for sc in result.schemes
+            ],
+        )
 
     # ------------------------------------------------------------ freshness
 

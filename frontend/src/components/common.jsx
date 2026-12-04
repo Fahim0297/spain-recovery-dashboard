@@ -13,7 +13,9 @@ export const NO_ANIMATION = { isAnimationActive: false };
 
 /** Every January in a list of monthly periods, for year ticks. */
 export function yearTicks(periods) {
-  return periods.filter((p) => p.endsWith("-01"));
+  const januaries = periods.filter((p) => p.endsWith("-01"));
+  // Over ten years, label every other year so the labels never crowd
+  return januaries.length > 10 ? januaries.filter((p) => Number(p.slice(0, 4)) % 2 === 0) : januaries;
 }
 
 /** Tooltip: period, then one row per series with a line key, value in tabular figures. */
@@ -29,7 +31,7 @@ export function ChartTooltip({ active, payload, label, rows, labelFormatter = fo
         .map((row) => (
           <div className="row" key={row.name}>
             <span>
-              <span className="line-key" style={{ color: row.color }} />
+              <span className="line-key" style={{ color: row.color, borderTopStyle: row.dashed ? "dashed" : "solid" }} />
               {row.name}
             </span>
             <b>{row.format ? row.format(row.value) : row.value}</b>

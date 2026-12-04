@@ -135,6 +135,18 @@ def create_app(service: DashboardService | None = None, scheduler: bool | None =
         except KeyError as exc:
             raise HTTPException(404, f"unknown indicator '{indicator_id}'") from exc
 
+    @app.get("/api/compare", response_model=schemas.CompareOut, tags=["robustness"])
+    def compare(custom: str | None = CustomParam):
+        """Every preset shock lined up by months since the shock, with readings after one,
+        two and five years. Pass custom= to add a chosen month."""
+        return service.compare(window(None, custom) if custom else None)
+
+    @app.get("/api/sensitivity", response_model=schemas.SensitivityOut, tags=["robustness"])
+    def sensitivity(shock: str | None = ShockParam, custom: str | None = CustomParam):
+        """Weight test: the index recomputed under every weighting in the configured grid,
+        the index with each area left out, and the weights that would track GDP best."""
+        return service.sensitivity(window(shock, custom))
+
     @app.get("/api/context", response_model=list[schemas.ContextItem], tags=["context"])
     def context(shock: str | None = ShockParam, custom: str | None = CustomParam):
         """Risk panel (inflation, bond spread) and tourism detail: watched, not scored."""

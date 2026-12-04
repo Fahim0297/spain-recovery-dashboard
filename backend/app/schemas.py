@@ -213,3 +213,64 @@ class StatusOut(BaseModel):
 class RefreshOut(BaseModel):
     started: bool
     message: str
+
+
+# ---------------------------------------------------------------- robustness
+
+
+class MonthPoint(BaseModel):
+    month: int = Field(description="Months since the shock (0 = the shock month)")
+    value: float | None
+
+
+class ShockPathOut(BaseModel):
+    key: str
+    label: str
+    shock: str
+    preset: bool
+    steady: bool = Field(description="No indicator fell further than its normal range")
+    indicators_fell: int
+    indicators_scored: int
+    path: list[MonthPoint]
+    after_1y: float | None
+    after_2y: float | None
+    after_5y: float | None
+    latest: float | None
+    latest_period: str | None
+    gdp_quarters_back: int | None = Field(
+        description="Quarters until real GDP regained its pre-shock level (None: not yet, or "
+        "it never fell below)"
+    )
+    gdp_fell_below: bool
+
+
+class CompareOut(BaseModel):
+    shocks: list[ShockPathOut]
+
+
+class WeightSchemeOut(BaseModel):
+    label: str
+    kind: str = Field(description="equal, without (one area left out) or best_fit")
+    weights: dict[str, float]
+    latest: float | None
+    correlation: float | None = Field(description="Correlation with GDP, as in the GDP check")
+
+
+class BandPoint(BaseModel):
+    period: str
+    low: float
+    high: float
+    equal: float
+
+
+class SensitivityOut(BaseModel):
+    weightings: int = Field(description="Number of weightings tried")
+    min_weight: float
+    max_weight: float
+    step: float
+    latest_period: str | None
+    latest_low: float | None
+    latest_high: float | None
+    latest_equal: float | None
+    band: list[BandPoint]
+    schemes: list[WeightSchemeOut]

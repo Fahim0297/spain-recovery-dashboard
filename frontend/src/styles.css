@@ -18,6 +18,10 @@
   --labour: #00b894;
   --consumer: #f2a600;
   --tourism_business: #ee7fac;
+  /* shock comparison: the three palette colours that stay distinct for every pair */
+  --shock-1: #257de0;
+  --shock-2: #f47230;
+  --shock-3: #00b894;
   --above: #257de0;
   --below: #ec4647;
   --good-text: #006c10;
@@ -54,6 +58,9 @@
     --labour: #00a888;
     --consumer: #d28e05;
     --tourism_business: #e24d8b;
+    --shock-1: #338ced;
+    --shock-2: #e76624;
+    --shock-3: #00a888;
     --above: #338ced;
     --below: #eb6263;
     --good-text: #53c556;
@@ -1273,3 +1280,142 @@ footer.colophon {
     animation: none;
   }
 }
+
+/* ---------------- compare shocks ---------------- */
+
+.compare-chart {
+  position: relative;
+}
+
+.end-labels {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  pointer-events: none;
+}
+
+.end-labels > span {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  height: 18px;
+  font-size: var(--step--1);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.end-labels > span.selected {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+.compare-table,
+.weights-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--step--1);
+}
+
+.compare-table {
+  margin-top: 16px;
+}
+
+.compare-table th,
+.compare-table td,
+.weights-table th,
+.weights-table td {
+  padding: 8px 10px;
+  text-align: right;
+  border-bottom: 1px solid var(--grid);
+  font-weight: 400;
+}
+
+.compare-table thead th,
+.weights-table thead th {
+  color: var(--ink-2);
+  font-weight: 600;
+  border-bottom-color: var(--hairline);
+}
+
+.compare-table th:first-child,
+.compare-table th:last-child,
+.compare-table td:last-child,
+.weights-table th:first-child {
+  text-align: left;
+}
+
+.compare-table thead th,
+.weights-table thead th {
+  white-space: nowrap;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.compare-table tbody th {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .compare-table {
+    min-width: 640px; /* scrolls sideways inside its panel rather than crushing the names */
+  }
+}
+
+.compare-table td.num,
+.weights-table td.num {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--step-0);
+}
+
+.compare-table tbody th,
+.weights-table tbody th {
+  color: var(--ink);
+}
+
+.compare-table tr.selected th,
+.compare-table tr.selected td,
+.weights-table tr.selected th,
+.weights-table tr.selected td {
+  font-weight: 650;
+}
+
+.compare-table .steady-note {
+  text-align: left;
+  color: var(--ink-2);
+}
+
+/* ---------------- weight test ---------------- */
+
+.weights-panel {
+  margin-top: 20px;
+}
+
+.weights-body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.weights-detail {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--step--1);
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+.weights-note {
+  margin-top: 12px;
+}
+
+@media (max-width: 1020px) {
+  .weights-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

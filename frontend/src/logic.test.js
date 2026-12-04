@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { axisScale, axisValue, formatChange, formatPeriod, formatValue, relativeTime, signed, yearTick } from "./format.js";
-import { freshnessSummary, headline, isBetter, lagging, lastChecked, priceSpike, shockName } from "./insight.js";
+import { freshnessSummary, headline, isBetter, lagging, lastChecked, priceSpike, shockName, weightSummary } from "./insight.js";
 
 test("periods read naturally", () => {
   assert.equal(formatPeriod("2026-10"), "Oct 2026");
@@ -134,4 +134,20 @@ test("freshness summary", () => {
   assert.match(s.text, /1 of 2 data series are up to date; 1 showing saved data/);
   const status = { last_refresh: null, sources: [{ freshness: { last_success: "2026-12-01T10:00:00Z" } }, { freshness: { last_success: "2026-12-02T09:00:00Z" } }] };
   assert.equal(lastChecked(status), "2026-12-02T09:00:00Z");
+});
+
+test("weight test summary", () => {
+  const base = { weightings: 231, min_weight: 0.1, max_weight: 0.4, latest_period: "2026-10" };
+  const scheme = (kind, correlation, weights = {}) => ({ kind, correlation, weights });
+  const covid = weightSummary({ ...base, latest_low: 102.3, latest_high: 108.1, latest_equal: 105.2, schemes: [scheme("equal", 0.991), scheme("best_fit", 0.991)] });
+  assert.equal(covid[0], "Across all 231 weightings with each area between 10% and 40%, the index for Oct 2026 ranges from 102 to 108 (equal weights: 105).");
+  assert.equal(covid[1], "Every one of them puts Spain at or above its pre-shock level.");
+  assert.match(covid[2], /barely improve the match \(0\.99 to 0\.99\)/);
+  const euro = weightSummary({ ...base, latest_low: 108.9, latest_high: 109.7, latest_equal: 109.3, schemes: [scheme("equal", 0.921), scheme("best_fit", 0.963, { industry_trade: 0, labour: 0.9, consumer: 0.1 })] }, { labour: "Labour market" });
+  assert.match(euro[2], /from 0\.92 to 0\.96, but only by putting 90% on Labour market/);
+  const gfc = weightSummary({ ...base, latest_low: 82.4, latest_high: 95.1, latest_equal: 88.8, schemes: [scheme("equal", -0.015), scheme("best_fit", 0.053)] });
+  assert.equal(gfc[1], "Every one of them puts Spain still short of its pre-shock level.");
+  assert.match(gfc[2], /^No weighting tracks GDP for this shock \(best 0\.05\)/);
+  const energy = weightSummary({ ...base, latest_low: 106.1, latest_high: 109, latest_equal: 107.6, schemes: [scheme("equal", null)] });
+  assert.match(energy[2], /no GDP match to tune/);
 });

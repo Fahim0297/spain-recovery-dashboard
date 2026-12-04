@@ -1,6 +1,6 @@
 // Turns API results into the sentences and groupings the dashboard shows.
 
-import { formatPeriod } from "./format.js";
+import { formatCorrelation, formatPeriod } from "./format.js";
 
 export const LAGGING_BELOW = 90; // an indicator scoring under 90 has not won back its ground
 
@@ -140,4 +140,39 @@ export function lastChecked(status) {
   if (status?.last_refresh) return status.last_refresh;
   const times = (status?.sources || []).map((s) => s.freshness.last_success).filter(Boolean).sort();
   return times.at(-1) || null;
+}
+
+const FIT_GAIN_WORTH_NOTING = 0.02; // a smaller gain in GDP correlation counts as "barely"
+const WEAK_MATCH = 0.5; // below this, no weighting tracks GDP
+
+const pct = (w) => `${Math.round(w * 100)}%`;
+const fixed2 = (v) => (v < 0 ? `−${Math.abs(v).toFixed(2)}` : v.toFixed(2));
+
+/** Plain sentences for the weight test: the range, whether the verdict holds, and the GDP fit. */
+export function weightSummary(s, groupNames = {}) {
+  if (!s?.weightings) return [];
+  const lo = Math.round(s.latest_low);
+  const hi = Math.round(s.latest_high);
+  const sentences = [
+    `Across all ${s.weightings} weightings with each area between ${pct(s.min_weight)} and ${pct(s.max_weight)}, the index for ${formatPeriod(s.latest_period)} ranges from ${lo} to ${hi} (equal weights: ${Math.round(s.latest_equal)}).`,
+  ];
+  if (s.latest_low >= 100) sentences.push("Every one of them puts Spain at or above its pre-shock level.");
+  else if (s.latest_high < 100) sentences.push("Every one of them puts Spain still short of its pre-shock level.");
+  else sentences.push("Whether Spain is back above its pre-shock level depends on the weights.");
+
+  const equal = s.schemes.find((x) => x.kind === "equal");
+  const best = s.schemes.find((x) => x.kind === "best_fit");
+  if (!best || equal?.correlation === null || equal?.correlation === undefined) {
+    sentences.push("GDP did not really fall after this shock, so there is no GDP match to tune.");
+  } else if (best.correlation < WEAK_MATCH) {
+    sentences.push(`No weighting tracks GDP for this shock (best ${fixed2(best.correlation)}), so the weak match comes from the method, not the weights.`);
+  } else if (best.correlation - equal.correlation < FIT_GAIN_WORTH_NOTING) {
+    sentences.push(`Weights tuned to track GDP barely improve the match (${fixed2(equal.correlation)} to ${fixed2(best.correlation)}), so equal weights stay.`);
+  } else {
+    const [area, weight] = Object.entries(best.weights).reduce((a, b) => (b[1] > a[1] ? b : a));
+    sentences.push(
+      `Weights tuned to GDP raise the match from ${fixed2(equal.correlation)} to ${fixed2(best.correlation)}, but only by putting ${pct(weight)} on ${groupNames[area] || area}, which is unlikely to hold for the next shock.`,
+    );
+  }
+  return sentences;
 }

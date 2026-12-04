@@ -110,3 +110,10 @@ export function axisScale(values, { count = 5, includeZero = false } = {}) {
   for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(Number(v.toPrecision(12)));
   return { domain: [lo, hi], ticks };
 }
+
+/** A correlation to two decimals, with a true minus sign and never "−0.00". */
+export function formatCorrelation(value) {
+  if (value === null || value === undefined) return "n/a";
+  if (Math.abs(value) < 0.005) return "0.00";
+  return value < 0 ? `${MINUS}${Math.abs(value).toFixed(2)}` : value.toFixed(2);
+}

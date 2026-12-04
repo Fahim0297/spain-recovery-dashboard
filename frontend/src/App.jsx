@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { GroupPanels, HardestHitPanel, IndexChart } from "./components/Charts.jsx";
+import { CompareShocks } from "./components/Compare.jsx";
 import { Method, WatchList } from "./components/Context.jsx";
 import { Header, ShockBar } from "./components/Header.jsx";
 import { Hero } from "./components/Hero.jsx";
@@ -24,6 +25,8 @@ export default function App() {
   const pulse = useApi(`/api/pulse?${v}`);
   const status = useApi(`/api/status?${v}`);
   const shocks = useApi("/api/shocks");
+  const compare = useApi(`/api/compare?${custom ? `custom=${custom}` : ""}&${v}`);
+  const sensitivity = useApi(`/api/sensitivity?${query}&${v}`);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -55,7 +58,15 @@ export default function App() {
     <div className="page" id="top">
       <Header status={status.data} onRefresh={refresh} refreshing={refreshing} message={message} />
       <ShockBar shocks={shocks.data} selected={preset} custom={custom} onPreset={choosePreset} onCustom={setCustom} />
-      <Body recovery={recovery} context={context.data} pulse={pulse.data} status={status.data} query={query} />
+      <Body
+        recovery={recovery}
+        context={context.data}
+        pulse={pulse.data}
+        status={status.data}
+        compare={compare.data}
+        sensitivity={sensitivity.data}
+        query={query}
+      />
       <footer className="colophon">
         Data from Eurostat, INE, Red Eléctrica, the ECB and Open-Meteo. Built as a prototype with FastAPI and React.
       </footer>
@@ -63,7 +74,7 @@ export default function App() {
   );
 }
 
-function Body({ recovery, context, pulse, status, query }) {
+function Body({ recovery, context, pulse, status, compare, sensitivity, query }) {
   if (recovery.error && !recovery.data) {
     return (
       <p className="state">
@@ -82,9 +93,15 @@ function Body({ recovery, context, pulse, status, query }) {
         <HardestHitPanel hit={r.hardest_hit} window={r.window} />
       </div>
       <GroupPanels recovery={r} />
+      <CompareShocks compare={compare} selectedKey={r.window.key} />
       <IndicatorTable recovery={r} query={query} />
       <WatchList context={context} pulse={pulse} />
-      <Method validation={r.validation} status={status} />
+      <Method
+        validation={r.validation}
+        sensitivity={sensitivity}
+        groupNames={Object.fromEntries(r.groups.map((g) => [g.id, g.name]))}
+        status={status}
+      />
     </main>
   );
 }

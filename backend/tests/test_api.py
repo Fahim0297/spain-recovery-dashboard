@@ -151,3 +151,23 @@ def test_pulse_maths():
     pulse = electricity_pulse(demand, temp, model, 15.5, 22)
     assert pulse["raw"].iloc[-1] == pytest.approx(3.0)
     assert pulse["adjusted"].iloc[-1] == pytest.approx(3.0)  # no weather difference to remove
+
+
+def test_compare_endpoint(client):
+    body = client.get("/api/compare").json()
+    keys = [s["key"] for s in body["shocks"]]
+    assert keys == ["covid_2020", "energy_2022", "euro_2012", "gfc_2008"]
+    energy = body["shocks"][1]
+    assert energy["steady"] and energy["after_5y"] is None
+    with_custom = client.get("/api/compare", params={"custom": "2025-04"}).json()["shocks"]
+    assert with_custom[-1]["key"] == "custom" and not with_custom[-1]["preset"]
+    assert client.get("/api/compare", params={"custom": "1990-01"}).status_code == 422
+
+
+def test_sensitivity_endpoint(client):
+    body = client.get("/api/sensitivity", params={"shock": "gfc_2008"}).json()
+    assert body["weightings"] == 231 and body["min_weight"] == 0.1
+    assert body["latest_low"] <= body["latest_equal"] <= body["latest_high"]
+    assert body["latest_high"] < 100  # 2008: not recovered under any weighting
+    assert [s["kind"] for s in body["schemes"]][:2] == ["equal", "without"]
+    assert len(body["band"]) > 200
