@@ -1,5 +1,7 @@
+import { CircleAlert } from "lucide-react";
+
 import { formatPeriod, signed } from "../format.js";
-import { headline } from "../insight.js";
+import { earlyRead, headline, overlapNote } from "../insight.js";
 import { HelpLink } from "./common.jsx";
 
 const SCALE_MAX = 110; // scores are capped at 110
@@ -81,8 +83,9 @@ function keepTogether(text, phrase = "") {
  * Headline and its explanation on the left, the ground-recovered graphic fixed at the top
  * right, and the key figures in one row underneath, so nothing shifts with the text length.
  */
-export function Hero({ recovery, context }) {
+export function Hero({ recovery, context, shocks }) {
   const text = headline(recovery, context);
+  const notes = [earlyRead(recovery), overlapNote(recovery.window, shocks)].filter(Boolean);
   const h = recovery.headline;
   const m = h?.momentum;
   const v = recovery.validation;
@@ -92,6 +95,12 @@ export function Hero({ recovery, context }) {
       <div className="hero-text">
         <h2 id="headline">{keepTogether(text.title, recovery.window?.label)}</h2>
         {text.detail && <p className="hero-detail">{keepTogether(text.detail)}</p>}
+        {notes.map((note) => (
+          <p className="hero-note" key={note}>
+            <CircleAlert size={16} aria-hidden="true" />
+            <span>{note}</span>
+          </p>
+        ))}
       </div>
       {h && <GroundRecovered recovery={recovery} steady={text.steady} />}
       {h && (

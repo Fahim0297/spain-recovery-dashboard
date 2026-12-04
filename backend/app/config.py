@@ -186,6 +186,10 @@ class Registry(BaseModel):
     def default_shock(self) -> tuple[str, ShockPreset]:
         return next((k, s) for k, s in self.shocks.items() if s.default)
 
+    def shocks_newest_first(self) -> list[tuple[str, ShockPreset]]:
+        """Presets in the order the dashboard lists them, whatever order the file uses."""
+        return sorted(self.shocks.items(), key=lambda item: item[1].shock, reverse=True)
+
 
 def _parse_month(value: str) -> tuple[int, int]:
     try:

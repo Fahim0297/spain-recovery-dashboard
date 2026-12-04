@@ -113,8 +113,14 @@ def create_app(service: DashboardService | None = None, scheduler: bool | None =
             schemas.ShockPresetOut(
                 key=k, label=s.label, shock=s.shock, baseline=s.baseline, default=s.default
             )
-            for k, s in registry.shocks.items()
+            for k, s in registry.shocks_newest_first()
         ]
+
+    @app.get("/api/custom-range", response_model=schemas.CustomRangeOut, tags=["meta"])
+    def custom_range():
+        """The months a custom shock can start in: from 2003 (enough history for a baseline
+        and calm years) to the latest month with index data."""
+        return service.custom_range()
 
     @app.get("/api/recovery", response_model=schemas.RecoveryOut, tags=["recovery"])
     def recovery(shock: str | None = ShockParam, custom: str | None = CustomParam):

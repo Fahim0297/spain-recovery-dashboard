@@ -33,15 +33,20 @@ function yearsLabel(month) {
 }
 
 /**
- * Colour and line style per shock, in a fixed order so a shock keeps its colour. The four
+ * Colour and line style per shock, fixed so a shock keeps its colour: the default shock gets
+ * the first colour (the index blue), the other presets the rest in list order. The four
  * colours were checked with the palette validator so every pair stays distinct, for
  * colour-blind readers too, in light and dark mode. A chosen month is a dark dashed line.
  * The shock chosen above is drawn thicker and on top; the others are faded.
  */
 function styleShocks(shocks, selectedKey, c) {
-  let next = 0;
+  const slot = {};
+  let next = 1;
+  for (const s of [...shocks.filter((x) => x.default), ...shocks.filter((x) => x.preset && !x.default)]) {
+    if (next <= 4) slot[s.key] = next++;
+  }
   return shocks.map((s) => {
-    const color = s.preset && next < 4 ? c[`shock-${++next}`] : c.ink;
+    const color = slot[s.key] ? c[`shock-${slot[s.key]}`] : c.ink;
     const dash = s.preset ? undefined : "6 4";
     const name = s.preset ? s.label : `${formatPeriod(s.shock)} (chosen month)`;
     return { ...s, name, color, dash, selected: s.key === selectedKey };

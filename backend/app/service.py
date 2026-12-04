@@ -109,18 +109,32 @@ class DashboardService:
             if not MONTH_PATTERN.match(custom):
                 raise InvalidShock("custom shock must be a month like 2025-04")
             month = pd.Period(custom, "M")
-            if not EARLIEST_CUSTOM_SHOCK <= month <= pd.Period(date.today(), "M"):
-                raise InvalidShock(f"custom shock must be between {EARLIEST_CUSTOM_SHOCK} and now")
+            latest = self._latest_month()
+            if not EARLIEST_CUSTOM_SHOCK <= month <= latest:
+                raise InvalidShock(
+                    f"custom shock must be between {EARLIEST_CUSTOM_SHOCK} and {latest}, "
+                    "the latest month with data"
+                )
             return resolve_window(self.registry, custom_shock=custom)
         if shock and shock not in self.registry.shocks:
             raise KeyError(shock)
         return resolve_window(self.registry, shock)
 
+    def _latest_month(self) -> pd.Period:
+        """The latest month the index has a value for (every category has data)."""
+        index = self._result(resolve_window(self.registry)).index.index
+        return index.index[-1] if not index.empty else pd.Period(date.today(), "M")
+
+    def custom_range(self) -> schemas.CustomRangeOut:
+        return schemas.CustomRangeOut(
+            earliest=str(EARLIEST_CUSTOM_SHOCK), latest=str(self._latest_month())
+        )
+
     # ------------------------------------------------------------ robustness
 
     def compare(self, extra: Window | None = None) -> schemas.CompareOut:
         """Every preset shock (plus a chosen month, if any), lined up by months since the shock."""
-        windows = [self.window(shock=key) for key in self.registry.shocks]
+        windows = [self.window(shock=key) for key, _ in self.registry.shocks_newest_first()]
         if extra is not None and extra.key == "custom":
             windows.append(extra)
         return schemas.CompareOut(shocks=[self._shock_path(w) for w in windows])
@@ -133,6 +147,7 @@ class DashboardService:
             label=window.label,
             shock=_fmt(window.shock),
             preset=window.key != "custom",
+            default=window.key == self.registry.default_shock[0],
             steady=held_steady(p.indicators_fell, float(p.path.min())) if len(p.path) else True,
             indicators_fell=p.indicators_fell,
             indicators_scored=p.indicators_scored,

@@ -40,16 +40,16 @@ sensitivity:                   # weight test: recompute the index under other ar
   max_weight: 0.40             # ...and at most 40% (no area more than 4x another)
   step: 0.05                   # in 5% steps: 231 weightings for four areas
 
-shocks:
+shocks:                        # listed newest first; Covid is the default (cleanest, deepest fall)
+  energy_2022:
+    label: 2022 energy shock
+    shock: "2022-03"
+    baseline: ["2021-03", "2022-02"]
   covid_2020:
     label: 2020 Covid-19
     shock: "2020-03"
     baseline: ["2019-03", "2020-02"]
     default: true
-  energy_2022:
-    label: 2022 energy shock
-    shock: "2022-03"
-    baseline: ["2021-03", "2022-02"]
   euro_2012:
     label: 2012 euro crisis
     shock: "2011-07"

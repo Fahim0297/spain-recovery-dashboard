@@ -32,24 +32,31 @@ export function Header({ status, onRefresh, refreshing, message }) {
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const FIRST_YEAR = 2003; // the earliest month with enough history for a baseline
+const FALLBACK_RANGE = { earliest: "2003-01", latest: null }; // until the API answers
 
-/** Month and year menus: work the same in every browser (Safari has no month picker). */
-function MonthPicker({ value, onChange }) {
+/**
+ * Month and year menus: work the same in every browser (Safari has no month picker). They
+ * offer only months with data: from 2003 (enough history for a baseline) to the latest month
+ * the index covers, which the API reports and which moves forward as new data arrives.
+ */
+function MonthPicker({ value, onChange, range = FALLBACK_RANGE }) {
   const now = new Date();
-  const thisYear = now.getFullYear();
+  const latest = range.latest || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const [firstYear, firstMonth] = range.earliest.split("-").map(Number);
+  const [lastYear, lastMonth] = latest.split("-").map(Number);
   const [draft, setDraft] = useState({ year: "", month: "" });
   // A finished draft with no value means a preset was chosen since: show empty menus again.
   const finished = draft.year && draft.month;
   const [year, month] = value ? value.split("-") : finished ? ["", ""] : [draft.year, draft.month];
-  const years = Array.from({ length: thisYear - FIRST_YEAR + 1 }, (_, i) => String(thisYear - i));
+  const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => String(lastYear - i));
+  const allowed = (y, m) => !(Number(y) === lastYear && m > lastMonth) && !(Number(y) === firstYear && m < firstMonth);
 
   const update = (next) => {
     const merged = { year, month, ...next };
     setDraft(merged);
     if (merged.year && merged.month) {
-      const latest = merged.year === String(thisYear) ? now.getMonth() + 1 : 12;
-      const m = Math.min(Number(merged.month), latest);
+      // A month beyond the data in the latest year moves back to the latest month
+      const m = Number(merged.year) === lastYear ? Math.min(Number(merged.month), lastMonth) : Number(merged.month);
       onChange(`${merged.year}-${String(m).padStart(2, "0")}`);
     }
   };
@@ -60,7 +67,9 @@ function MonthPicker({ value, onChange }) {
       <select aria-label="Shock month" value={month || ""} onChange={(e) => update({ month: e.target.value })}>
         <option value="" disabled>Month</option>
         {MONTHS.map((name, i) => (
-          <option key={name} value={String(i + 1).padStart(2, "0")}>{name}</option>
+          <option key={name} value={String(i + 1).padStart(2, "0")} disabled={Boolean(year) && !allowed(year, i + 1)}>
+            {name}
+          </option>
         ))}
       </select>
       <select aria-label="Shock year" value={year || ""} onChange={(e) => update({ year: e.target.value })}>
@@ -71,7 +80,7 @@ function MonthPicker({ value, onChange }) {
   );
 }
 
-export function ShockPicker({ shocks, selected, custom, onPreset, onCustom }) {
+export function ShockPicker({ shocks, selected, custom, onPreset, onCustom, range }) {
   return (
     <fieldset className="shock-picker">
       <legend>Shock to measure from</legend>
@@ -86,7 +95,7 @@ export function ShockPicker({ shocks, selected, custom, onPreset, onCustom }) {
           {s.label}
         </button>
       ))}
-      <MonthPicker value={custom} onChange={onCustom} />
+      <MonthPicker value={custom} onChange={onCustom} range={range || undefined} />
     </fieldset>
   );
 }

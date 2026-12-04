@@ -1440,3 +1440,21 @@ footer.colophon {
   text-align: right;
   color: var(--ink-2);
 }
+
+/* cautions under the headline: early reads and overlapping shocks */
+
+.hero-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 60ch;
+  margin-top: 12px;
+  font-size: var(--step--1);
+  color: var(--ink-2);
+}
+
+.hero-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--status-warn);
+}

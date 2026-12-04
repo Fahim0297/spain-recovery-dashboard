@@ -25,6 +25,7 @@ export default function App() {
   const pulse = useApi(`/api/pulse?${v}`);
   const status = useApi(`/api/status?${v}`);
   const shocks = useApi("/api/shocks");
+  const range = useApi(`/api/custom-range?${v}`);
   const compare = useApi(`/api/compare?${custom ? `custom=${custom}` : ""}&${v}`);
   const sensitivity = useApi(`/api/sensitivity?${query}&${v}`);
 
@@ -57,7 +58,14 @@ export default function App() {
   return (
     <div className="page" id="top">
       <Header status={status.data} onRefresh={refresh} refreshing={refreshing} message={message} />
-      <ShockBar shocks={shocks.data} selected={preset} custom={custom} onPreset={choosePreset} onCustom={setCustom} />
+      <ShockBar
+        shocks={shocks.data}
+        selected={preset}
+        custom={custom}
+        onPreset={choosePreset}
+        onCustom={setCustom}
+        range={range.data}
+      />
       <Body
         recovery={recovery}
         context={context.data}
@@ -65,6 +73,7 @@ export default function App() {
         status={status.data}
         compare={compare.data}
         sensitivity={sensitivity.data}
+        shocks={shocks.data}
         query={query}
       />
       <footer className="colophon">
@@ -74,7 +83,7 @@ export default function App() {
   );
 }
 
-function Body({ recovery, context, pulse, status, compare, sensitivity, query }) {
+function Body({ recovery, context, pulse, status, compare, sensitivity, shocks, query }) {
   if (recovery.error && !recovery.data) {
     return (
       <p className="state">
@@ -87,7 +96,7 @@ function Body({ recovery, context, pulse, status, compare, sensitivity, query })
   return (
     <main style={{ opacity: recovery.loading ? 0.6 : 1, transition: "opacity 120ms" }}>
       {recovery.error && <p className="reason">{recovery.error.message}</p>}
-      <Hero recovery={r} context={context} />
+      <Hero recovery={r} context={context} shocks={shocks} />
       <div className="grid-2">
         <IndexChart recovery={r} />
         <HardestHitPanel hit={r.hardest_hit} window={r.window} />

@@ -159,8 +159,9 @@ def test_pulse_maths():
 def test_compare_endpoint(client):
     body = client.get("/api/compare").json()
     keys = [s["key"] for s in body["shocks"]]
-    assert keys == ["covid_2020", "energy_2022", "euro_2012", "gfc_2008"]
-    energy = body["shocks"][1]
+    assert keys == ["energy_2022", "covid_2020", "euro_2012", "gfc_2008"]  # newest first
+    assert [s["default"] for s in body["shocks"]] == [False, True, False, False]
+    energy = body["shocks"][0]
     assert not energy["steady"] and energy["after_5y"] is None  # not five years of data yet
     agreement = {sh["key"]: sh["gdp_agreement"] for sh in body["shocks"]}
     assert agreement == {
@@ -181,3 +182,18 @@ def test_sensitivity_endpoint(client):
     assert body["latest_high"] < 100  # 2008: not recovered under any weighting
     assert [s["kind"] for s in body["schemes"]][:2] == ["equal", "without"]
     assert len(body["band"]) > 200
+
+
+def test_shocks_listed_newest_first(client):
+    shocks = client.get("/api/shocks").json()
+    assert [s["key"] for s in shocks] == ["energy_2022", "covid_2020", "euro_2012", "gfc_2008"]
+    assert [s["key"] for s in shocks if s["default"]] == ["covid_2020"]
+
+
+def test_custom_months_stop_at_the_latest_data(client):
+    span = client.get("/api/custom-range").json()
+    assert span["earliest"] == "2003-01"
+    latest = pd.Period(span["latest"], "M")
+    assert client.get("/api/recovery", params={"custom": str(latest)}).status_code == 200
+    after = client.get("/api/recovery", params={"custom": str(latest + 1)})
+    assert after.status_code == 422 and "latest month with data" in after.json()["detail"]

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { axisScale, axisValue, formatChange, formatPeriod, formatValue, relativeTime, signed, yearTick } from "./format.js";
-import { freshnessSummary, headline, isBetter, lagging, lastChecked, priceSpike, shockName, weightSummary } from "./insight.js";
+import { earlyRead, freshnessSummary, headline, isBetter, lagging, lastChecked, overlapNote, priceSpike, shockName, weightSummary } from "./insight.js";
 
 test("periods read naturally", () => {
   assert.equal(formatPeriod("2026-10"), "Oct 2026");
@@ -153,4 +153,19 @@ test("weight test summary", () => {
   assert.match(gfc[2], /^No weighting tracks GDP for this shock \(best 0\.05\)/);
   const energy = weightSummary({ ...base, latest_low: 106.1, latest_high: 109, latest_equal: 107.6, schemes: [scheme("equal", null)] });
   assert.match(energy[2], /no GDP match to tune/);
+});
+
+test("early-read and overlapping-shock notes", () => {
+  const recent = { index: [{}, {}], headline: { indicators_used: 6, indicators_total: 7 } };
+  assert.equal(earlyRead(recent), "Early read: only 2 months of data so far, from 6 of 7 indicators. The picture can change as more data arrives.");
+  assert.equal(earlyRead({ ...recent, index: new Array(6).fill({}) }), null);
+  const shocks = [
+    { key: "energy_2022", label: "2022 energy shock", shock: "2022-03" },
+    { key: "covid_2020", label: "2020 Covid-19", shock: "2020-03" },
+  ];
+  assert.match(overlapNote({ key: "custom", shock: "2020-06" }, shocks), /^The year before Jun 2020 overlaps the 2020 Covid-19 shock or the two years after it/);
+  assert.match(overlapNote({ key: "energy_2022", shock: "2022-03" }, shocks), /2020 Covid-19 shock/); // 2021 was a rebound year
+  assert.equal(overlapNote({ key: "covid_2020", shock: "2020-03" }, shocks), null);
+  assert.equal(overlapNote({ key: "custom", shock: "2016-01" }, shocks), null);
+  assert.match(overlapNote({ key: "custom", shock: "2023-06" }, shocks), /overlaps the 2022 energy shock or the two years after it, so/); // no "shock shock"
 });

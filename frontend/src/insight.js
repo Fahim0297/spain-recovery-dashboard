@@ -186,3 +186,30 @@ export function weightSummary(s, groupNames = {}) {
   }
   return sentences;
 }
+
+const EARLY_READ_MONTHS = 6; // fewer scored months than this is an early read
+const OVERLAP_MONTHS = 24; // a shock's turbulent stretch, as in the backend
+
+/** A caution when only a few months have been scored since the shock. */
+export function earlyRead(recovery) {
+  const months = recovery?.index?.length ?? 0;
+  const h = recovery?.headline;
+  if (!h || months >= EARLY_READ_MONTHS) return null;
+  const span = months === 1 ? "1 month" : `${months} months`;
+  return `Early read: only ${span} of data so far, from ${h.indicators_used} of ${h.indicators_total} indicators. The picture can change as more data arrives.`;
+}
+
+/**
+ * A caution when the chosen shock starts within two years after another known shock: its
+ * pre-shock year then sits inside that shock or its rebound, so it was not a normal year.
+ */
+export function overlapNote(window, shocks) {
+  if (!window?.shock || !shocks?.length) return null;
+  const earlier = shocks
+    .filter((s) => s.key !== window.key)
+    .map((s) => ({ ...s, gap: monthsBetween(s.shock, window.shock) }))
+    .filter((s) => s.gap > 0 && s.gap <= OVERLAP_MONTHS)
+    .sort((a, b) => a.gap - b.gap)[0];
+  if (!earlier) return null;
+  return `The year before ${formatPeriod(window.shock)} overlaps ${shockName(earlier)} or the two years after it, so it was not a normal year to measure against. Read the results with care.`;
+}

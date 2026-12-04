@@ -222,6 +222,11 @@ class RefreshOut(BaseModel):
 # ---------------------------------------------------------------- robustness
 
 
+class CustomRangeOut(BaseModel):
+    earliest: str = Field(description="Earliest month a custom shock can start")
+    latest: str = Field(description="Latest month with index data; later months have no data yet")
+
+
 class MonthPoint(BaseModel):
     month: int = Field(description="Months since the shock (0 = the shock month)")
     value: float | None
@@ -232,6 +237,7 @@ class ShockPathOut(BaseModel):
     label: str
     shock: str
     preset: bool
+    default: bool = Field(description="The preset the dashboard opens on")
     steady: bool = Field(description="No real fall: same rule as the headline")
     indicators_fell: int
     indicators_scored: int
