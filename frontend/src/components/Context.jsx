@@ -41,6 +41,7 @@ function MiniChart({ item, data, handlers }) {
         {item.target !== null && (
           <ReferenceLine y={item.target} stroke={c["ink-3"]} strokeDasharray="4 3" />
         )}
+        {/* No tooltip box: the card shows the hovered month's value in place of the latest */}
         <Tooltip cursor={{ stroke: c.axis }} content={() => null} />
         <Line dataKey="value" stroke={c.index} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: c.surface, strokeWidth: 2 }} {...NO_ANIMATION} />
       </LineChart>

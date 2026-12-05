@@ -39,7 +39,7 @@ def load_inputs(registry: Registry, store: Store) -> Inputs:
             {"hdd": store.load("weather_hdd"), "cdd": store.load("weather_cdd")}
         ).dropna()
         try:
-            model = fit(raw, weather, list(turbulent_periods(registry)))
+            model = fit(raw, weather, turbulent_periods(registry))
             series[ind.id] = normalise(raw, weather, model)
             note = (
                 f"Adjusted for weather and working days (explains {model.r2:.0%} of "

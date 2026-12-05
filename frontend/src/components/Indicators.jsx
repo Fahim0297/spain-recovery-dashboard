@@ -59,7 +59,9 @@ function ChangeCell({ indicator }) {
     <span className={`change num ${better === true ? "better" : better === false ? "worse" : ""}`}>
       <Arrow size={15} aria-hidden="true" />
       {formatChange(change, indicator.compare_as, indicator.unit)}
-      <span className="visually-hidden">{better ? ", better than before the shock" : ", worse than before the shock"}</span>
+      {better !== null && (
+        <span className="visually-hidden">{better ? ", better than before the shock" : ", worse than before the shock"}</span>
+      )}
     </span>
   );
 }

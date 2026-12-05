@@ -34,6 +34,7 @@ SEASONAL_SAME_MONTH = {"same_month_baseline", "weather_adjusted"}
 
 SHOCK_EXCLUSION_MONTHS = 24  # turbulent months after each preset shock, never "normal"
 STEADY_INDEX_LOW = 90  # an index that never dipped below this lost little ground overall
+HIT_WINDOW_MONTHS = 24  # the hardest hit is looked for in the two years after the shock
 
 
 def held_steady(indicators_fell: int, index_low: float) -> bool:
@@ -80,20 +81,16 @@ class Window:
 
 
 def resolve_window(
-    registry: Registry,
-    key: str | None = None,
-    custom_shock: str | None = None,
-    baseline_months: int | None = None,
+    registry: Registry, key: str | None = None, custom_shock: str | None = None
 ) -> Window:
     """A preset shock (by key), or a custom shock month with the default baseline length."""
     if custom_shock:
         shock = pd.Period(custom_shock, "M")
-        months = baseline_months or registry.index.baseline_months
         return Window(
             "custom",
             f"Custom shock from {shock.strftime('%b %Y')}",
             shock,
-            shock - months,
+            shock - registry.index.baseline_months,
             shock - 1,
             turbulent_periods(registry),
             registry.index.calm_window_months,
@@ -373,30 +370,28 @@ def compute(registry: Registry, data: dict[str, pd.Series], window: Window) -> R
     return RecoveryResult(window, index, sentiment, results, validation, hit)
 
 
-HIT_WINDOW_MONTHS = 24  # the hardest hit is looked for in the two years after the shock
-
-
 def hardest_hit(
     registry: Registry,
     data: dict[str, pd.Series],
     window: Window,
-    results: dict,
-    index: pd.Series | None = None,
+    results: dict[str, IndicatorResult],
+    index: pd.Series,
 ) -> HardestHit | None:
     """Pick the indicator that moved furthest outside its normal range after the shock.
 
     Each fall is measured in units of the indicator's own normal range, which makes a 3-point
     rise in unemployment comparable with a 20% fall in hotel stays. Only the two years after
-    the shock count, so a later shock is not picked up, unless the index's own low came later
-    (a month chosen well before a shock), in which case the window stretches to cover it so
-    this agrees with the headline. The scored indicators come first;
-    the risks (inflation, bond spread) are picked only if no scored indicator really fell,
-    which is how a price shock such as 2022 shows. Chosen from the data, so it works for any
-    month, not just the presets.
+    the shock count, so a later shock is not picked up. The exception is a month chosen well
+    before a shock: if the index's own low came later, the window stretches to cover it, so
+    this agrees with the headline.
+
+    Scored indicators come first. The risks (inflation, bond spread) are picked only if no
+    scored indicator left its normal range, which is how a price shock shows. Everything is
+    chosen from the data, so it works for any month, not just the presets.
     """
     floor = registry.index.floor_multiplier
     months = HIT_WINDOW_MONTHS
-    if index is not None and not index.dropna().empty:
+    if not index.dropna().empty:
         months = max(months, (index.idxmin() - window.shock).n + 3)
 
     def measure(ind: Indicator) -> HardestHit | None:
@@ -412,8 +407,6 @@ def hardest_hit(
             except InsufficientData:
                 return None
         else:
-            return None
-        if not prep.sigma > 0:
             return None
         shock = window.in_freq(prep.x.index.freqstr[0]).shock
         gap = _gap(prep, ind.higher_is_better, shock).dropna()
@@ -453,7 +446,7 @@ def _validate(
     gdp = score(prep, True, shock, floor, registry.index.score_cap)
     fell = fell_beyond_normal(prep, True, shock, floor)
     quarterly = index.groupby(index.index.asfreq("Q")).mean()
-    horizon = window.in_freq("Q").shock + registry.index.validation_quarters
+    horizon = shock + registry.index.validation_quarters
     both = pd.concat([quarterly, gdp], axis=1, keys=["index", "gdp"]).dropna()
     both = both[both.index < horizon]
     corr = None

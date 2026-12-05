@@ -268,6 +268,20 @@ previous month in UTC. The connector uses INE's own year and period fields inste
 - Alert when an indicator leaves its normal range.
 - Deploy it with scheduled refreshes, and keep every data release so past readings can be replayed.
 
+## Data sources
+
+All five sources are public and need no API key. The bundled snapshot in `backend/data/snapshot/`
+is a copy of their data, kept so the app runs offline.
+
+- [Eurostat](https://ec.europa.eu/eurostat): industrial production, exports, unemployment, retail
+  sales, business registrations, the two surveys and GDP.
+- [INE](https://www.ine.es): hotel stays, inflation, tourist arrivals and spending.
+- [Red Eléctrica (REE)](https://www.ree.es/en/datos/demand): electricity demand.
+- [European Central Bank](https://data.ecb.europa.eu): 10-year bond yields for Spain and Germany.
+- Weather data by [Open-Meteo.com](https://open-meteo.com/), under
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): daily temperatures for seven cities,
+  combined here into a population-weighted average.
+
 ## Use of AI tools
 
 I built this with Claude (Anthropic) as a coding assistant. I set the scope and made the calls on

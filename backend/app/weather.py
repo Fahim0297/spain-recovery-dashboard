@@ -72,7 +72,7 @@ def _features(weather: pd.DataFrame) -> pd.DataFrame:
 def fit(
     demand: pd.Series,
     weather: pd.DataFrame,
-    exclude: list[tuple[pd.Period, pd.Period]] = (),
+    exclude: tuple[tuple[pd.Period, pd.Period], ...] = (),
 ) -> WeatherModel:
     """Estimate the weather and working-day effects on demand.
 

@@ -7,11 +7,7 @@ export const LAGGING_BELOW = 90; // an indicator scoring under 90 has not won ba
 /** "the 2020 Covid-19 shock" or "the shock that began in Apr 2025". */
 export function shockName(window) {
   if (!window) return "the shock";
-  if (window.key === "custom") {
-    const [year, month] = window.shock.split("-");
-    const name = new Date(Number(year), Number(month) - 1).toLocaleString("en-GB", { month: "short" });
-    return `the shock that began in ${name} ${year}`;
-  }
+  if (window.key === "custom") return `the shock that began in ${formatPeriod(window.shock)}`;
   // "2022 energy shock" and "2012 euro crisis" already name themselves; "2020 Covid-19" needs the noun.
   return /\b(shock|crisis)$/i.test(window.label) ? `the ${window.label}` : `the ${window.label} shock`;
 }
@@ -113,7 +109,7 @@ export function headline(recovery, context) {
   const many = custom ? `their levels before ${since}` : "their pre-shock levels";
   let detail;
   // "behind", not "below": for unemployment, being behind means being higher
-  if (behind.length === 0) detail = `Every indicator is back near ${custom ? `its level before ${since}` : "its pre-shock level"} or better.`;
+  if (behind.length === 0) detail = `Every indicator is back near ${one} or better.`;
   else if (behind.length === 1) detail = `${capitalise(behind[0])} is still behind ${one}.`;
   else detail = `${capitalise(listNames(behind))} are still behind ${many}.`;
   return { title, detail: note + detail, steady: false };
@@ -156,7 +152,6 @@ const FIT_GAIN_WORTH_NOTING = 0.02; // a smaller gain in GDP correlation counts 
 const WEAK_MATCH = 0.5; // below this, no weighting tracks GDP
 
 const pct = (w) => `${Math.round(w * 100)}%`;
-const fixed2 = (v) => (v < 0 ? `−${Math.abs(v).toFixed(2)}` : v.toFixed(2));
 
 /** Plain sentences for the weight test: the range, whether the verdict holds, and the GDP fit. */
 export function weightSummary(s, groupNames = {}) {
@@ -175,13 +170,13 @@ export function weightSummary(s, groupNames = {}) {
   if (!best || equal?.correlation === null || equal?.correlation === undefined) {
     sentences.push("GDP did not really fall after this shock, so there is no GDP match to tune.");
   } else if (best.correlation < WEAK_MATCH) {
-    sentences.push(`No weighting tracks GDP for this shock (best ${fixed2(best.correlation)}), so the weak match comes from the method, not the weights.`);
+    sentences.push(`No weighting tracks GDP for this shock (best ${formatCorrelation(best.correlation)}), so the weak match comes from the method, not the weights.`);
   } else if (best.correlation - equal.correlation < FIT_GAIN_WORTH_NOTING) {
     sentences.push("Weights tuned to track GDP barely improve the match, so equal weights stay.");
   } else {
     const [category, weight] = Object.entries(best.weights).reduce((a, b) => (b[1] > a[1] ? b : a));
     sentences.push(
-      `Weights tuned to GDP raise the match from ${fixed2(equal.correlation)} to ${fixed2(best.correlation)}, but only by putting ${pct(weight)} on ${groupNames[category] || category}, which is unlikely to hold for the next shock.`,
+      `Weights tuned to GDP raise the match from ${formatCorrelation(equal.correlation)} to ${formatCorrelation(best.correlation)}, but only by putting ${pct(weight)} on ${groupNames[category] || category}, which is unlikely to hold for the next shock.`,
     );
   }
   return sentences;

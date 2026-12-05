@@ -60,7 +60,7 @@ def create_app(service: DashboardService | None = None, scheduler: bool | None =
 
     registry = service.registry
     app = FastAPI(
-        title=f"{registry.country.name} Economic Recovery API",
+        title=f"{registry.country.name} Economy Recovery Monitor API",
         description="Live indicators and a Recovery Index for monitoring recovery after a shock.",
         version="0.1.0",
         lifespan=lifespan,
@@ -124,7 +124,7 @@ def create_app(service: DashboardService | None = None, scheduler: bool | None =
 
     @app.get("/api/recovery", response_model=schemas.RecoveryOut, tags=["recovery"])
     def recovery(shock: str | None = ShockParam, custom: str | None = CustomParam):
-        """The Recovery Index, its four groups, the Sentiment signal, the GDP check and a
+        """The Recovery Index, its four categories, the Sentiment signal, the GDP check and a
         summary of every scored indicator."""
         return service.recovery(window(shock, custom))
 

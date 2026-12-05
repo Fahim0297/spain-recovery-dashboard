@@ -32,7 +32,6 @@ ELECTRICITY_HISTORY_START = date(2011, 1, 1)  # first year REE serves
 WEATHER_HISTORY_START = date(2010, 1, 1)  # one extra year for year-on-year comparisons
 DAILY_HISTORY_DAYS = 800  # two years: a full year of "last 4 weeks vs a year earlier"
 REFETCH_DAYS = 7  # re-read the last week of daily data in case of late revisions
-WEATHER_SERIES = ("weather_hdd", "weather_cdd")
 
 
 @dataclass
@@ -45,16 +44,20 @@ class Outcome:
 def refresh_all(
     registry: Registry, store: Store, client: HttpClient | None = None, today: date | None = None
 ) -> list[Outcome]:
+    own_client = client is None  # tests pass a fake client; close only one made here
     client = client or HttpClient(min_interval=MIN_INTERVAL)
     today = today or date.today()
-    outcomes = []
-    for ind in registry.indicators:
-        outcomes.append(
+    try:
+        outcomes = [
             _guard(store, ind.id, lambda ind=ind: _refresh_indicator(client, store, ind, today))
+            for ind in registry.indicators
+        ]
+        outcomes.append(
+            _guard(store, "weather", lambda: _refresh_weather(client, store, registry, today))
         )
-    outcomes.append(
-        _guard(store, "weather", lambda: _refresh_weather(client, store, registry, today))
-    )
+    finally:
+        if own_client:
+            client.close()
     return outcomes
 
 

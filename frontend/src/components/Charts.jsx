@@ -161,8 +161,8 @@ export function HardestHitPanel({ hit, window }) {
   );
 }
 
-/** One chart per category of the economy, each against the index. */
-function AreaPanel({ group, index, periods }) {
+/** One category of the economy against the overall index. */
+function CategoryPanel({ group, index, periods }) {
   const c = useChartColors();
   const data = group.series.map((p) => ({ period: p.period, group: p.value, index: index[p.period] }));
   return (
@@ -189,7 +189,7 @@ function AreaPanel({ group, index, periods }) {
   );
 }
 
-export function GroupPanels({ recovery }) {
+export function CategoryPanels({ recovery }) {
   const index = Object.fromEntries(recovery.index.map((p) => [p.period, p.value]));
   const periods = recovery.index.map((p) => p.period);
   return (
@@ -197,7 +197,7 @@ export function GroupPanels({ recovery }) {
       <h2 id="categories-title">By category of economy</h2>
       <p className="lede">Each category counts for a quarter of the index. The grey line is the overall index, for comparison.</p>
       <div className="multiples">
-        {recovery.groups.map((g) => <AreaPanel key={g.id} group={g} index={index} periods={periods} />)}
+        {recovery.groups.map((g) => <CategoryPanel key={g.id} group={g} index={index} periods={periods} />)}
       </div>
     </section>
   );

@@ -21,8 +21,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .config import Registry
-from .recovery import RecoveryResult, Validation, Window
+from app.config import Registry
+from app.recovery import RecoveryResult, Validation, Window
 
 READINGS_MONTHS = (12, 24, 60)  # comparison readings: after one, two and five years
 
@@ -59,25 +59,22 @@ class Sensitivity:
 
 
 def _gdp_comparison(
-    groups: pd.DataFrame, validation: Validation | None, window: Window, quarters: int
+    groups: pd.DataFrame, validation: Validation | None
 ) -> tuple[pd.DataFrame, pd.Series] | None:
-    """Quarterly averages of each category and the GDP scores over the same quarters, as used by
-    the GDP check. None when GDP never really fell or there are too few quarters."""
-    if validation is None or not validation.gdp_fell:
+    """Quarterly averages of each category over the quarters the GDP check compared, and GDP's
+    scores for those quarters. None when the GDP check made no comparison."""
+    if validation is None or validation.correlation is None:
         return None
     by_quarter = groups.groupby(groups.index.asfreq("Q")).mean()
-    both = by_quarter.join(validation.gdp_scores.rename("_gdp"), how="inner").dropna()
-    both = both[both.index < window.in_freq("Q").shock + quarters]
-    if len(both) < 4 or both["_gdp"].std() == 0:
-        return None
-    return both.drop(columns="_gdp"), both["_gdp"]
+    gdp = validation.compared["gdp"]
+    return by_quarter.reindex(gdp.index), gdp
 
 
-def _correlations(areas_q: pd.DataFrame, gdp: pd.Series, weights: np.ndarray) -> np.ndarray:
+def _correlations(categories_q: pd.DataFrame, gdp: pd.Series, weights: np.ndarray) -> np.ndarray:
     """Correlation with GDP for many weightings at once. A weighted average of quarterly
     averages equals the quarterly average of the weighted index, so this matches the GDP
     check exactly."""
-    x = areas_q.to_numpy() @ weights.T  # quarters x weightings
+    x = categories_q.to_numpy() @ weights.T  # quarters x weightings
     x = x - x.mean(axis=0)
     g = (gdp.to_numpy() - gdp.mean())[:, None]
     denom = np.sqrt((x**2).sum(axis=0) * (g**2).sum())
@@ -104,9 +101,7 @@ def weight_sensitivity(result: RecoveryResult, registry: Registry) -> Sensitivit
     low = pd.Series(paths.min(axis=1), index=index.index)
     high = pd.Series(paths.max(axis=1), index=index.index)
 
-    comparison = _gdp_comparison(
-        groups, result.validation, result.window, registry.index.validation_quarters
-    )
+    comparison = _gdp_comparison(groups, result.validation)
 
     def corr(weights: np.ndarray) -> float | None:
         if comparison is None:

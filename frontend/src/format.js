@@ -1,7 +1,7 @@
 // Formatting helpers: periods, values and changes, written the way a reader expects them.
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export const MINUS = "−"; // a true minus sign, not a hyphen
+const MINUS = "−"; // a true minus sign, not a hyphen
 
 /** "2026-10" -> "Oct 2026", "2026Q3" -> "Q3 2026", "2026-11-26" -> "26 Nov 2026". */
 export function formatPeriod(period) {
@@ -13,11 +13,6 @@ export function formatPeriod(period) {
   const month = /^(\d{4})-(\d{2})$/.exec(period);
   if (month) return `${MONTHS[Number(month[2]) - 1]} ${month[1]}`;
   return period;
-}
-
-/** Short axis label: the year for January, otherwise nothing. */
-export function yearTick(period) {
-  return period && period.endsWith("-01") ? period.slice(0, 4) : "";
 }
 
 /** +5.5 / −3.7 with a real minus sign. */
@@ -54,7 +49,6 @@ export function formatValue(value, unit = "") {
   if (u === "nights" || u === "tourists") {
     return abs >= 1e6 ? `${grouped(value / 1e6, 1)} million` : grouped(value);
   }
-  if (u.startsWith("eur million, 2010")) return `€${grouped(value / 1000, 1)} billion`;
   return `${negative}${grouped(abs, 1)}`;
 }
 

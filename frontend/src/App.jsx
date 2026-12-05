@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 
-import { GroupPanels, HardestHitPanel, IndexChart } from "./components/Charts.jsx";
+import { CategoryPanels, HardestHitPanel, IndexChart } from "./components/Charts.jsx";
 import { CompareShocks } from "./components/Compare.jsx";
 import { Method, WatchList } from "./components/Context.jsx";
 import { Header, ShockBar } from "./components/Header.jsx";
@@ -77,7 +77,10 @@ export default function App() {
         query={query}
       />
       <footer className="colophon">
-        Data from Eurostat, INE, Red Eléctrica, the ECB and Open-Meteo. Built as a prototype with FastAPI and React.
+        Data from Eurostat, INE, Red Eléctrica and the ECB; weather data by{" "}
+        <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo.com</a> (
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>), combined
+        into a population-weighted temperature. Built as a prototype with FastAPI and React.
       </footer>
     </div>
   );
@@ -101,7 +104,7 @@ function Body({ recovery, context, pulse, status, compare, sensitivity, shocks, 
         <IndexChart recovery={r} />
         <HardestHitPanel hit={r.hardest_hit} window={r.window} />
       </div>
-      <GroupPanels recovery={r} />
+      <CategoryPanels recovery={r} />
       <IndicatorTable recovery={r} query={query} />
       <WatchList context={context} pulse={pulse} />
       <CompareShocks compare={compare} selectedKey={r.window.key} />

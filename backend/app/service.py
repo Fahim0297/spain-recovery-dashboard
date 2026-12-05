@@ -22,6 +22,8 @@ from app.inputs import Inputs, load_inputs
 from app.pulse import WINDOW_DAYS, electricity_pulse
 from app.recovery import (
     SEASONAL_SAME_MONTH,
+    IndicatorResult,
+    Prepared,
     RecoveryResult,
     Window,
     compute,
@@ -36,6 +38,7 @@ GRACE_DAYS = 10  # allowance after the expected release date before data counts 
 EARLIEST_CUSTOM_SHOCK = pd.Period("2003-01", "M")  # needs 3 calm years of history first
 MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 BARELY_RECOVERED = 25  # GDP score below this after its low: less than a quarter of the ground back
+WEATHER_LAG_DAYS = 5  # Open-Meteo's archive runs a few days behind today
 
 
 class InvalidShock(ValueError):
@@ -95,6 +98,8 @@ class DashboardService:
         self.refreshing = False
         self.last_refresh: str | None = None
         self._lock = threading.Lock()
+        # Results are cached per data version: a result still being computed when a refresh
+        # lands is stored under the old version and never served afterwards.
         self._version = 0
         self._cache: dict = {}
 
@@ -230,7 +235,9 @@ class DashboardService:
 
     def _fetch_status(self, series_id: str) -> dict:
         status = self.store.fetch_status(series_id)
-        if status["last_attempt"] is None:  # only seeded from the snapshot so far
+        if status["last_attempt"] is None:
+            # Electricity is stored as _raw and _daily; until the first live refresh only the
+            # snapshot entries for those carry a fetch log.
             status = self.store.fetch_status(f"{series_id}_raw")
         return status
 
@@ -307,7 +314,7 @@ class DashboardService:
         )
 
     @staticmethod
-    def _reason(ind: Indicator, r) -> str | None:
+    def _reason(ind: Indicator, r: IndicatorResult | None) -> str | None:
         if ind.role not in ("index", "sentiment"):
             return "not scored: shown for context"
         if r is None:
@@ -324,6 +331,7 @@ class DashboardService:
             available = [
                 r for i in scored if (r := result.indicators.get(i.id)) is not None and r.available
             ]
+            fell = sum(r.fell for r in available)
             headline = schemas.Headline(
                 value=float(index.iloc[-1]),
                 period=_fmt(index.index[-1]),
@@ -333,8 +341,8 @@ class DashboardService:
                 indicators_used=int(result.index.coverage.get(index.index[-1], 0)),
                 indicators_total=len(scored),
                 indicators_scored=len(available),
-                indicators_fell=sum(r.fell for r in available),
-                steady=held_steady(sum(r.fell for r in available), float(index.min())),
+                indicators_fell=fell,
+                steady=held_steady(fell, float(index.min())),
             )
         groups = []
         for key, group in self.registry.groups.items():
@@ -473,7 +481,7 @@ class DashboardService:
             series=series,
         )
 
-    def _normal_range(self, ind: Indicator, prepared) -> float | None:
+    def _normal_range(self, ind: Indicator, prepared: Prepared | None) -> float | None:
         """The band the dashboard shades as "normal": 2x the normal swing, expressed in the
         same units as the change against the baseline (points, or % of the baseline)."""
         if prepared is None:
@@ -562,28 +570,33 @@ class DashboardService:
             w.heating_base_c,
             w.cooling_base_c,
         )
-        frame = (
-            frame[frame.index > frame.index.max() - pd.Timedelta(days=365)] if len(frame) else frame
-        )
-        note = (
-            f"Electricity demand over the last {WINDOW_DAYS} days against the same "
-            f"{WINDOW_DAYS} days a year earlier, adjusted for weather. Above zero means "
-            "demand is running ahead of last year."
-        )
         if frame.empty:
-            note = "Collecting daily history: the pulse needs just over a year of daily data."
+            return schemas.PulseOut(
+                window_days=WINDOW_DAYS,
+                latest_date=None,
+                adjusted_change=None,
+                raw_change=None,
+                demand_to=None,
+                note="Collecting daily history: the pulse needs just over a year of daily data.",
+                series=[],
+            )
+        frame = frame[frame.index > frame.index.max() - pd.Timedelta(days=365)]
         # Temperatures arrive a few days after demand, so the headline figure is the last day
         # with both; demand alone may run a few days further.
-        adjusted = frame["adjusted"].dropna() if len(frame) else frame
-        latest = adjusted.index[-1] if len(adjusted) else (frame.index[-1] if len(frame) else None)
-        last = frame.loc[latest] if latest is not None else None
+        adjusted = frame["adjusted"].dropna()
+        latest = adjusted.index[-1] if not adjusted.empty else frame.index[-1]
+        last = frame.loc[latest]
         return schemas.PulseOut(
             window_days=WINDOW_DAYS,
-            latest_date=_fmt(latest) if latest is not None else None,
-            adjusted_change=_num(last["adjusted"]) if last is not None else None,
-            raw_change=_num(last["raw"]) if last is not None else None,
-            demand_to=_fmt(frame.index[-1]) if len(frame) else None,
-            note=note,
+            latest_date=_fmt(latest),
+            adjusted_change=_num(last["adjusted"]),
+            raw_change=_num(last["raw"]),
+            demand_to=_fmt(frame.index[-1]),
+            note=(
+                f"Electricity demand over the last {WINDOW_DAYS} days against the same "
+                f"{WINDOW_DAYS} days a year earlier, adjusted for weather. Above zero means "
+                "demand is running ahead of last year."
+            ),
             series=[
                 schemas.PulsePoint(
                     date=_fmt(d), raw=_num(row["raw"]), adjusted=_num(row["adjusted"])
@@ -591,6 +604,12 @@ class DashboardService:
                 for d, row in frame.iterrows()
             ],
         )
+
+    def _stored_freshness(self, series_id: str, frequency: str, lag_days: int) -> schemas.Freshness:
+        """Freshness of a series shown as stored (context panels and GDP)."""
+        data = self.store.load(series_id)
+        latest = data.index[-1] if not data.empty else None
+        return self._freshness(series_id, latest, frequency, lag_days)
 
     def status(self) -> schemas.StatusOut:
         sources = [
@@ -600,7 +619,7 @@ class DashboardService:
                 source=i.source.type,
                 freshness=self._indicator_freshness(i)
                 if i.role in ("index", "sentiment")
-                else self._context_item(i, self.window()).freshness,
+                else self._stored_freshness(i.id, i.frequency, i.typical_lag_days),
             )
             for i in self.registry.indicators
         ]
@@ -610,8 +629,11 @@ class DashboardService:
                 id="weather",
                 name="Temperature (7 cities)",
                 source="openmeteo",
-                freshness=self._freshness(
-                    "weather", temps.index[-1] if not temps.empty else None, "daily", 5
+                freshness=self._freshness(  # fetches are logged under "weather"
+                    "weather",
+                    temps.index[-1] if not temps.empty else None,
+                    "daily",
+                    WEATHER_LAG_DAYS,
                 ),
             )
         )
@@ -629,8 +651,8 @@ class DashboardService:
             self.refreshing = True
             client = self.client_factory() if self.client_factory else None
             outcomes = refresh_all(self.registry, self.store, client)
-            self._version += 1  # invalidate cached results
-            self._cache.clear()
+            self._version += 1
+            self._cache.clear()  # free the results computed on the old data
             self.last_refresh = datetime.now(UTC).isoformat(timespec="seconds")
             return outcomes
         finally:

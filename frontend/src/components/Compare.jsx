@@ -1,3 +1,4 @@
+import { CircleAlert } from "lucide-react";
 import {
   CartesianGrid,
   Line,
@@ -8,8 +9,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-
-import { CircleAlert } from "lucide-react";
 
 import { formatPeriod } from "../format.js";
 import { useChartColors, useMediaQuery } from "../hooks.js";
@@ -26,6 +25,7 @@ const PLOT_HEIGHT = HEIGHT - MARGIN.top - MARGIN.bottom - X_AXIS_HEIGHT;
 const LABEL_GAP = 18; // px between stacked line-end labels
 
 const MAX_MONTH = 60; // the first five years after each shock
+const YEAR_TICKS = [0, 12, 24, 36, 48, 60];
 const FADED = 0.35; // opacity of the shocks not chosen above
 
 function yearsLabel(month) {
@@ -56,10 +56,10 @@ function styleShocks(shocks, selectedKey, c) {
 }
 
 /** Labels at the right of the plot, one per line, nudged apart so they never overlap. */
-function EndLabels({ lines, maxMonth }) {
+function EndLabels({ lines }) {
   const ends = lines
     .map((l) => {
-      const visible = l.path.filter((p) => p.value !== null && p.month <= maxMonth);
+      const visible = l.path.filter((p) => p.value !== null && p.month <= MAX_MONTH);
       const last = visible.at(-1);
       return last ? { ...l, value: last.value, y: PLOT_TOP + ((Y_MAX - Math.min(last.value, Y_MAX)) / Y_MAX) * PLOT_HEIGHT } : null;
     })
@@ -93,10 +93,8 @@ export function CompareShocks({ compare, selectedKey }) {
   const narrow = useMediaQuery("(max-width: 640px)");
   if (!compare?.shocks?.length) return null;
   const lines = styleShocks(compare.shocks, selectedKey, c);
-  const maxMonth = MAX_MONTH;
-  const rows = Array.from({ length: maxMonth + 1 }, (_, month) => ({ month }));
-  for (const l of lines) for (const p of l.path) if (p.month <= maxMonth) rows[p.month][l.key] = p.value;
-  const ticks = [0, 12, 24, 36, 48, 60];
+  const rows = Array.from({ length: MAX_MONTH + 1 }, (_, month) => ({ month }));
+  for (const l of lines) for (const p of l.path) if (p.month <= MAX_MONTH) rows[p.month][l.key] = p.value;
   const ordered = [...lines.filter((l) => !l.selected), ...lines.filter((l) => l.selected)]; // selected on top
   return (
     <section className="section" aria-labelledby="compare-title">
@@ -112,8 +110,8 @@ export function CompareShocks({ compare, selectedKey }) {
               <XAxis
                 dataKey="month"
                 type="number"
-                domain={[0, maxMonth]}
-                ticks={ticks}
+                domain={[0, MAX_MONTH]}
+                ticks={YEAR_TICKS}
                 tickFormatter={(m) => `${m / 12}`}
                 height={X_AXIS_HEIGHT}
                 label={{ value: "Years since the shock", position: "insideBottom", offset: 0, fill: c["ink-2"], fontSize: 12 }}
@@ -147,7 +145,7 @@ export function CompareShocks({ compare, selectedKey }) {
               ))}
             </LineChart>
           </ResponsiveContainer>
-          {!narrow && <EndLabels lines={lines} maxMonth={maxMonth} />}
+          {!narrow && <EndLabels lines={lines} />}
         </div>
         {narrow && (
           <div className="legend" style={{ marginTop: 4 }}>

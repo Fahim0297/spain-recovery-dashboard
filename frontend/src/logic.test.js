@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { axisScale, axisValue, formatChange, formatPeriod, formatValue, relativeTime, signed, yearTick } from "./format.js";
+import { axisScale, axisValue, formatChange, formatPeriod, formatValue, relativeTime, signed } from "./format.js";
 import { earlyRead, freshnessSummary, headline, isBetter, lagging, lastChecked, overlapNote, priceSpike, shockName, weightSummary } from "./insight.js";
 
 test("periods read naturally", () => {
@@ -10,8 +10,6 @@ test("periods read naturally", () => {
   assert.equal(formatPeriod("2026Q3"), "Q3 2026");
   assert.equal(formatPeriod("2026-11-26"), "26 Nov 2026");
   assert.equal(formatPeriod(null), "n/a");
-  assert.equal(yearTick("2021-01"), "2021");
-  assert.equal(yearTick("2021-02"), "");
 });
 
 test("signed numbers use a real minus sign and never show -0.0", () => {

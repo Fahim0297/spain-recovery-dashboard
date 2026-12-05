@@ -1,1 +1,1 @@
-"""One connector per data source (Eurostat, INE, REE, ECB, Open-Meteo). Built in Step 4."""
+"""One connector per data source: Eurostat, INE, REE, ECB and Open-Meteo."""

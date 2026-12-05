@@ -21,7 +21,7 @@ country:
   code: ES
   name: Spain
 
-groups:
+groups:                        # the four categories of the index, weighted equally
   industry_trade: { name: Industry & trade, weight: 0.25 }
   labour: { name: Labour market, weight: 0.25 }
   consumer: { name: Consumer, weight: 0.25 }
@@ -29,7 +29,7 @@ groups:
 
 index:
   baseline_months: 12          # pre-shock average = "normal"
-  calm_window_months: 36       # window used to measure normal year-to-year swings
+  calm_window_months: 36       # calm months used to measure normal year-to-year swings
   floor_multiplier: 2.0        # a fall smaller than 2x the normal swing is treated as noise
   score_cap: 110               # one booming indicator cannot hide a lagging one
   carry_forward_months: 3      # how long a published value stands in for missing months

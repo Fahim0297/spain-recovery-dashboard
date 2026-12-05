@@ -80,7 +80,7 @@ function MonthPicker({ value, onChange, range = FALLBACK_RANGE }) {
   );
 }
 
-export function ShockPicker({ shocks, selected, custom, onPreset, onCustom, range }) {
+function ShockPicker({ shocks, selected, custom, onPreset, onCustom, range }) {
   return (
     <fieldset className="shock-picker">
       <legend>Shock to measure from</legend>
